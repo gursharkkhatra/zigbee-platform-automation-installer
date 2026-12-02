@@ -188,9 +188,27 @@ def git_ssh_command():
     return " ".join(f'"{_fwd(a)}"' if (" " in a or "\\" in a) else a for a in args)
 
 
-def access_message(output, returncode):
-    """(ok, what to tell the user) from `ssh -T git@github-zigbee-tests`."""
+def expected_repo():
+    """'owner/name' of the repo being installed, from repo_url()."""
+    path = "/".join(re.split(r"[:/]", repo_url().rstrip("/"))[-2:])
+    return path[:-len(".git")] if path.endswith(".git") else path
+
+
+def access_message(output, returncode, expected=None):
+    """(ok, what to tell the user) from `ssh -T git@github-zigbee-tests`.
+
+    A deploy key works for one repo only, and GitHub greets it by that
+    repo's name ("Hi owner/name!"). Any repo's deploy key passes `ssh -T`,
+    so the name is checked too (2026-12-02: a Mac's key was added to the
+    installer's repo, Check access said OK, and the download failed)."""
+    expected = expected or expected_repo()
     if "successfully authenticated" in output:
+        greeted = re.search(r"Hi ([^!\s]+)!", output)
+        name = greeted.group(1) if greeted else ""
+        if "/" in name and name.lower() != expected.lower():
+            return False, (f"GitHub knows this PC's key, but it was added to the {name} repo, not to "
+                           f"{expected}. On GitHub, delete it from {name} (Settings > Deploy keys), add it to "
+                           f"{expected} the same way, then press Check access again.")
         return True, "Access works: this PC can download the repo."
     if "Permission denied" in output:
         return False, ("GitHub doesn't recognise this PC's key yet. Check the repo's owner has added it "
@@ -590,10 +608,11 @@ class InstallerWindow:
     def _page_access(self):
         tk, ttk = self.tk, self.ttk
         self.heading("Access to the repo",
-                     "The repo is private. This PC gets its own key, which can only read the repo: no GitHub "
-                     "account is needed. Send the key below to the repo's owner. They add it on GitHub (the "
-                     "repo > Settings > Deploy keys > Add deploy key, with this PC's name as the title and "
-                     "\"Allow write access\" left unticked). Then press Check access.")
+                     f"The tests' repo, {expected_repo()}, is private (it's not the installer's repo). This PC "
+                     "gets its own key, which can only read it: no GitHub account is needed. Send the key below "
+                     "to the repo's owner. They add it on GitHub (that repo > Settings > Deploy keys > Add deploy "
+                     "key, with this PC's name as the title and \"Allow write access\" left unticked). Then press "
+                     "Check access.")
         try:
             public_key = ensure_key()
             ensure_ssh_settings()
