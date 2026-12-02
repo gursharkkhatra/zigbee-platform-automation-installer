@@ -1,0 +1,112 @@
+# Stage 1 of the Zigbee platform interop tests' installer (Windows).
+# Started by Install.cmd (double-click). Makes sure Python (3.10 or newer,
+# with Tk), Git and Wireshark are installed -- with winget, Windows' own
+# installer, asking for approval where Windows needs it -- then opens the
+# installer window (installer_window.py, next to this file) and closes.
+#
+#   -CheckOnly   report what's found and what would be installed; change
+#                nothing and open no window (for testing)
+param([switch]$CheckOnly)
+
+$ErrorActionPreference = 'Stop'
+try { $Host.UI.RawUI.WindowTitle = 'Zigbee tests - installer' } catch {}
+
+function Say([string]$text) { Write-Host $text }
+
+function Update-SessionPath {
+    # A program winget just installed is on the PATH for new windows only.
+    $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' +
+                [Environment]::GetEnvironmentVariable('Path', 'User')
+}
+
+function Find-Python {
+    # The newest Python 3.10+ with Tk: the py launcher first, then python.
+    $tries = @()
+    if (Get-Command py -ErrorAction SilentlyContinue) {
+        foreach ($v in '-3.14', '-3.13', '-3.12', '-3.11', '-3.10') { $tries += , @('py', $v) }
+    }
+    if (Get-Command python -ErrorAction SilentlyContinue) { $tries += , @('python') }
+    $check = 'import sys, tkinter; print(sys.executable) if sys.version_info[:2] >= (3, 10) else sys.exit(1)'
+    foreach ($t in $tries) {
+        $exe = $t[0]
+        $rest = @($t | Select-Object -Skip 1)
+        try {
+            $out = & $exe @rest -c $check 2>$null
+            if ($LASTEXITCODE -eq 0 -and $out) { return ([string]($out | Select-Object -Last 1)).Trim() }
+        } catch {}
+    }
+    return $null
+}
+
+function Find-Git { [bool](Get-Command git -ErrorAction SilentlyContinue) }
+
+function Find-Wireshark {
+    foreach ($root in @($env:ProgramFiles, ${env:ProgramFiles(x86)})) {
+        if ($root -and (Test-Path (Join-Path $root 'Wireshark\tshark.exe'))) { return $true }
+    }
+    return [bool](Get-Command tshark -ErrorAction SilentlyContinue)
+}
+
+function Install-Package([string]$name, [string[]]$ids, [string[]]$extra) {
+    if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
+        throw "winget (Windows' App Installer) isn't available, so $name can't be installed automatically. " +
+              "Install it from the Microsoft Store (search 'App Installer'), or install $name yourself, " +
+              "then double-click Install again."
+    }
+    foreach ($id in $ids) {
+        Say "  Installing $name ($id). Approve the Windows prompt if one appears..."
+        & winget install --id $id -e --silent --accept-package-agreements --accept-source-agreements @extra
+        if ($LASTEXITCODE -eq 0) { Update-SessionPath; return }
+        Say "  ($id didn't install, exit $LASTEXITCODE)"
+    }
+    throw "$name couldn't be installed with winget. Install it yourself, then double-click Install again."
+}
+
+Say 'Zigbee platform interop tests - installer'
+Say '========================================='
+Say ''
+
+$python = Find-Python
+$git = Find-Git
+$wireshark = Find-Wireshark
+Say ("Python 3.10+ with Tk : " + $(if ($python) { $python } else { 'missing' }))
+Say ("Git                  : " + $(if ($git) { 'found' } else { 'missing' }))
+Say ("Wireshark            : " + $(if ($wireshark) { 'found' } else { 'missing' }))
+Say ''
+
+if ($CheckOnly) {
+    $todo = @()
+    if (-not $python) { $todo += 'Python' }
+    if (-not $git) { $todo += 'Git' }
+    if (-not $wireshark) { $todo += 'Wireshark' }
+    Say ("Would install: " + $(if ($todo) { $todo -join ', ' } else { 'nothing' }))
+    Say ("Would open   : " + (Join-Path $PSScriptRoot 'installer_window.py'))
+    exit 0
+}
+
+try {
+    if (-not $python) {
+        # A per-user install: no administrator approval needed.
+        Install-Package 'Python' @('Python.Python.3.14', 'Python.Python.3.13') @('--scope', 'user')
+        $python = Find-Python
+        if (-not $python) { throw 'Python was installed but isn''t found yet. Double-click Install again.' }
+    }
+    if (-not $git) { Install-Package 'Git' @('Git.Git') @() }
+    if (-not $wireshark) {
+        # Its live-capture driver (Npcap) isn't needed: the tests read the
+        # sniffer through its serial port.
+        Install-Package 'Wireshark' @('WiresharkFoundation.Wireshark') @()
+    }
+    $window = Join-Path $PSScriptRoot 'installer_window.py'
+    $pythonw = Join-Path (Split-Path $python) 'pythonw.exe'
+    if (-not (Test-Path $pythonw)) { $pythonw = $python }
+    Say 'Opening the installer window...'
+    Start-Process -FilePath $pythonw -ArgumentList ('"' + $window + '"') -WorkingDirectory $PSScriptRoot
+    exit 0
+} catch {
+    Say ''
+    Say ("Problem: " + $_.Exception.Message)
+    Say ''
+    Read-Host 'Press Enter to close this window'
+    exit 1
+}
