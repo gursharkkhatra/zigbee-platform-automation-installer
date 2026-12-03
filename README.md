@@ -14,8 +14,35 @@ to it, with the repository owner's approval.
    | Computer | Double-click | The first time |
    |---|---|---|
    | **Windows 10 or 11** | `Install-Windows.cmd` | If Windows says "Windows protected your PC", click **More info**, then **Run anyway**. Approve any "Do you want to allow…" prompts. |
-   | **Mac** | `Install-Mac.command` | If macOS says it can't be opened: click **Done**, open **System Settings → Privacy & Security**, scroll down and click **Open Anyway** next to it (older macOS: right-click it, choose **Open**, then **Open** again). Enter your Mac password when asked. If macOS asks whether Terminal may control Terminal, click **OK**: that's how its window closes itself when done. |
+   | **Mac** | `Install-Mac.command` | macOS blocks it the first time: see **On a Mac** below. |
    | **Linux / Raspberry Pi** | `Install-Linux.sh` | Choose **Execute** (or **Run in Terminal**). Enter your password when asked. |
+
+   **On a Mac: letting the installer run.** macOS won't run a script
+   downloaded from the internet until you allow it, once per script (the
+   same for `Uninstall-Mac.command` later).
+   1. Double-click `Install-Mac.command`. macOS says it "can't be opened"
+      or "Apple could not verify it is free of malware". Click **Done**
+      (not **Move to Trash**).
+   2. Open the **Apple menu** (top left of the screen) → **System
+      Settings…** → **Privacy & Security** (in the left column).
+   3. Scroll down to the **Security** section. It says
+      *"Install-Mac.command" was blocked…*. Click **Open Anyway**, and
+      enter your Mac password (or use Touch ID) if asked.
+   4. Double-click `Install-Mac.command` again and click **Open Anyway**
+      (or **Open**) in the dialog. It opens in a **Terminal** window.
+
+   On older macOS (before macOS 15, Sequoia), instead: right-click the
+   file (or Control-click it), choose **Open**, then **Open** again. If
+   it says you don't have permission to run it instead: open **Terminal**
+   (press Command+Space, type `Terminal`, press Return), type `bash ` with
+   a space after it, drag the file into the Terminal window, and press
+   Return.
+
+   While it runs, macOS may also ask for your **Mac password** (to
+   install Python or Wireshark; nothing shows while you type it), to
+   install Apple's **developer tools** (click **Install**; they include
+   Git), and whether **Terminal** may control **Terminal** (click **OK**:
+   that's how its window closes itself when done).
 
    It installs whatever is missing (Python, Git, Wireshark), then opens the
    installer window.
