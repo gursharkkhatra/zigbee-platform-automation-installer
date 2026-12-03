@@ -22,7 +22,9 @@ to it, with the repository owner's approval.
 3. **Follow the installer window.** Its steps:
    - **Access:** it shows this PC's access key. Copy it and send it to the
      tests' repository owner. Once they've added it, press **Check access**.
-   - **Download:** it downloads the tests and what they need.
+   - **Download:** it downloads the tests and what they need, into a folder
+     it suggests (`lab-tools/platform_test_automation` in your home folder)
+     or one you pick.
    - **Lab settings:** your lab's Home Assistant address and password (ask
      your lab for them, in person or by direct message), and the sniffer's
      port.
@@ -38,7 +40,7 @@ tests later, press **Update...** in that window.
 
 The full setup guide, `SETUP.md`, comes with the tests: it's in the
 folder the installer downloaded them to (`lab-tools/platform_test_automation`
-in your home folder).
+in your home folder, unless you picked another).
 
 ## Uninstall
 

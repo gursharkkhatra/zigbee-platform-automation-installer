@@ -60,9 +60,74 @@ def preview():
 # Where things go
 # --------------------------------------------------------------------------
 
+REPO_FOLDER = "platform_test_automation"
+_chosen_install_dir = None  # set on the Download page
+
+
+def default_install_dir():
+    return os.path.join(os.path.expanduser("~"), "lab-tools", REPO_FOLDER)
+
+
+def location_file():
+    """Where the installer records the folder the tests went into, for its
+    next run and for the uninstallers (which read the same file)."""
+    if windows():
+        base = os.environ.get("APPDATA") or os.path.expanduser("~")
+        return os.path.join(base, "ZigbeeTests", "install_location.txt")
+    return os.path.join(os.path.expanduser("~"), ".config", "zigbee-tests", "install_location")
+
+
+def remembered_install_dir():
+    try:
+        with open(location_file(), encoding="utf-8") as f:
+            return f.read().strip() or None
+    except OSError:
+        return None
+
+
+def remember_install_dir(path):
+    if os.environ.get("ZIGBEE_INSTALL_DIR"):
+        return  # a preview or test run: never touch this PC's real record
+    os.makedirs(os.path.dirname(location_file()), exist_ok=True)
+    with open(location_file(), "w", encoding="utf-8") as f:
+        f.write(path + "\n")
+
+
 def install_dir():
-    return os.environ.get("ZIGBEE_INSTALL_DIR") or os.path.join(
-        os.path.expanduser("~"), "lab-tools", "platform_test_automation")
+    """The tests' folder: the one chosen on the Download page, else
+    ZIGBEE_INSTALL_DIR, else the one remembered from an earlier install,
+    else ~/lab-tools/platform_test_automation."""
+    return (_chosen_install_dir or os.environ.get("ZIGBEE_INSTALL_DIR") or remembered_install_dir()
+            or default_install_dir())
+
+
+def set_install_dir(path):
+    global _chosen_install_dir
+    _chosen_install_dir = path
+
+
+# A folder a cloud service syncs: its thousands of small files (.venv, .git)
+# slow syncing and can be locked mid-update (SETUP Step 2).
+_SYNCED = re.compile(r"onedrive|icloud|mobile documents|dropbox|google ?drive", re.I)
+
+
+def location_problems(path):
+    """(problem, warning) for installing the tests at `path`: a problem
+    stops it (None if fine); a warning asks first (None if none)."""
+    if not path or not os.path.isabs(path):
+        return "Give a full path (or use Browse...).", None
+    if os.path.isfile(path):
+        return "That's a file, not a folder.", None
+    if os.path.isdir(path) and not os.path.isdir(os.path.join(path, ".git")) and os.listdir(path):
+        return ("That folder already has other files in it. Pick an empty or new folder (Browse... adds "
+                f"\"{REPO_FOLDER}\" to the folder you pick)."), None
+    home = os.path.expanduser("~")
+    synced_home = [os.path.join(home, "Documents"), os.path.join(home, "Desktop")]
+    if _SYNCED.search(path) or any(os.path.normcase(path).startswith(os.path.normcase(d) + os.sep)
+                                   for d in synced_home):
+        return None, ("That folder may be synced by a cloud service (OneDrive, iCloud, Dropbox...). Syncing "
+                      "the tests' many small files is slow and can block updates. Use it anyway?")
+    return None, None
 
 
 def ssh_dir():
@@ -256,6 +321,7 @@ def install(log):
         _stream([git, "clone", repo_url(), target], log, env=env)
     # Later pulls (the setup window's Update button) use the same SSH.
     subprocess.run([git, "-C", target, "config", "core.sshCommand", git_ssh_command()], check=True)
+    remember_install_dir(target)  # for the next install and the uninstaller
     if not os.path.exists(venv_python()):
         log("Setting up the repo's own Python environment (.venv).")
         _stream([sys.executable, "-m", "venv", os.path.join(target, ".venv")], log)
@@ -589,8 +655,8 @@ class InstallerWindow:
                 row=row, column=0, padx=(0, 6), sticky="w")
             ttk.Label(grid, text=name, font=("TkDefaultFont", 10, "bold")).grid(row=row, column=1, sticky="w")
             ttk.Label(grid, text=detail, wraplength=430).grid(row=row, column=2, sticky="w", padx=10, pady=2)
-        ttk.Label(self.body, text=f"The tests will be installed in:\n{install_dir()}", justify="left").pack(
-            anchor="w", pady=(14, 0))
+        ttk.Label(self.body, text=f"The tests will be installed in:\n{install_dir()}\n(you can pick another "
+                                  f"folder on the Download page)", justify="left").pack(anchor="w", pady=(14, 0))
         if os.environ.get("ZIGBEE_RELOGIN") == "1":
             ttk.Label(self.body, foreground="#9a6700", wraplength=560, justify="left",
                       text="You've just been allowed to use serial ports. That takes effect when you next log "
@@ -666,10 +732,28 @@ class InstallerWindow:
     # --- 3. Download ----------------------------------------------------------
 
     def _page_download(self):
-        ttk = self.ttk
+        tk, ttk = self.tk, self.ttk
         self.heading("Download and set up",
-                     f"Downloads the tests into {install_dir()} (or updates them if they're there), then sets "
-                     f"up their own Python environment with the packages they need. This takes a few minutes.")
+                     "Downloads the tests into the folder below (or updates them if they're there), then sets "
+                     "up their own Python environment with the packages they need. This takes a few minutes. "
+                     "The suggested folder is fine for most PCs.")
+        row = ttk.Frame(self.body)
+        row.pack(fill="x", pady=(0, 8))
+        ttk.Label(row, text="Install the tests in:").pack(side="left")
+        folder = tk.StringVar(value=install_dir())
+        entry = ttk.Entry(row, textvariable=folder, width=60)
+        entry.pack(side="left", fill="x", expand=True, padx=6)
+
+        def browse():
+            from tkinter import filedialog
+            parent = filedialog.askdirectory(title="Pick the folder to put the tests' folder in",
+                                             initialdir=os.path.dirname(folder.get()) or os.path.expanduser("~"))
+            if parent:
+                folder.set(os.path.join(os.path.normpath(parent), REPO_FOLDER))
+        browse_button = ttk.Button(row, text="Browse...", command=browse)
+        browse_button.pack(side="left")
+        status = ttk.Label(self.body, text="", foreground="#cf222e", wraplength=560, justify="left")
+        status.pack(anchor="w")
         button = ttk.Button(self.body, text="Download and set up", command=lambda: start())
         button.pack(anchor="w")
         bar = ttk.Progressbar(self.body, mode="indeterminate")
@@ -677,7 +761,26 @@ class InstallerWindow:
         self.current_log = self.log_box()
 
         def start():
-            button.configure(state="disabled")
+            from tkinter import messagebox
+            path = os.path.normpath(os.path.expanduser(folder.get().strip())) if folder.get().strip() else ""
+            problem, warning = location_problems(path)
+            status.configure(text=problem or "")
+            if problem:
+                return
+            if warning and not messagebox.askyesno("Install the tests in", warning):
+                return
+            earlier = remembered_install_dir()
+            if (earlier and os.path.normcase(earlier) != os.path.normcase(path)
+                    and os.path.isdir(os.path.join(earlier, ".git"))
+                    and not messagebox.askyesno(
+                        "Install the tests in",
+                        f"The tests are already installed in\n{earlier}\n\nPut a second copy in\n{path}?\n\n"
+                        "(To move them instead: say No, run the uninstaller, then install again.)")):
+                return
+            set_install_dir(path)
+            folder.set(path)
+            for widget in (button, entry, browse_button):
+                widget.configure(state="disabled")
             self.back_button.configure(state="disabled")
             bar.start(12)
             self.run_in_background(install, finished)
@@ -688,6 +791,8 @@ class InstallerWindow:
             if ok:
                 self.complete()
             else:
+                for widget in (entry, browse_button):
+                    widget.configure(state="normal")
                 button.configure(state="normal", text="Try again")
 
     # --- 4. Lab settings ----------------------------------------------------

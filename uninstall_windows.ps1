@@ -16,6 +16,10 @@
 #
 #   -DryRun   list what would be removed; change nothing
 #
+# The tests' folder is the one the installer recorded in
+# %APPDATA%\ZigbeeTests\install_location.txt (else
+# %USERPROFILE%\lab-tools\platform_test_automation), and it is only removed
+# if it really is the tests (a Git copy with run_test.py).
 # ZIGBEE_INSTALL_DIR, ZIGBEE_SSH_DIR and ZIGBEE_DESKTOP_DIR are honoured
 # (the first two as in the installer; the last for testing).
 param([switch]$DryRun)
@@ -29,8 +33,17 @@ function Ask($question) {
     return $answer -match '^(y|yes)$'
 }
 
-$installDir = if ($env:ZIGBEE_INSTALL_DIR) { $env:ZIGBEE_INSTALL_DIR } else {
+$locationFile = Join-Path $(if ($env:APPDATA) { $env:APPDATA } else { $HOME }) 'ZigbeeTests\install_location.txt'
+$remembered = if (Test-Path -LiteralPath $locationFile) {
+    (Get-Content -LiteralPath $locationFile -TotalCount 1).Trim() } else { '' }
+$installDir = if ($env:ZIGBEE_INSTALL_DIR) { $env:ZIGBEE_INSTALL_DIR } elseif ($remembered) { $remembered } else {
     Join-Path $HOME 'lab-tools\platform_test_automation' }
+$notTests = ''
+if ((Test-Path -LiteralPath $installDir) -and -not ((Test-Path -LiteralPath (Join-Path $installDir '.git')) -and
+        (Test-Path -LiteralPath (Join-Path $installDir 'run_test.py')))) {
+    $notTests = $installDir
+    $installDir = $null  # never removed: it isn't the tests
+}
 $sshDir = if ($env:ZIGBEE_SSH_DIR) { $env:ZIGBEE_SSH_DIR } else { Join-Path $HOME '.ssh' }
 $desktop = if ($env:ZIGBEE_DESKTOP_DIR) { $env:ZIGBEE_DESKTOP_DIR } else {
     [Environment]::GetFolderPath('Desktop') }
@@ -39,7 +52,8 @@ $sshConfig = Join-Path $sshDir 'config'
 $alias = 'github-zigbee-tests'
 $extcap = if ($env:APPDATA) { Join-Path $env:APPDATA 'Wireshark\extcap' } else { $null }
 
-$items = @($installDir, $key, "$key.pub", (Join-Path $desktop 'Zigbee Tests.lnk'))
+$items = @($key, "$key.pub", (Join-Path $desktop 'Zigbee Tests.lnk'), $locationFile)
+if ($installDir) { $items = @($installDir) + $items }
 if ($extcap) { $items += (Join-Path $extcap 'nrf802154_sniffer.py'), (Join-Path $extcap 'nrf802154_sniffer.bat') }
 $present = @($items | Where-Object { Test-Path -LiteralPath $_ })
 $aliasPattern = "^\s*Host\s+$([regex]::Escape($alias))\s*$"
@@ -50,15 +64,16 @@ Say 'Zigbee platform interop tests - uninstall'
 Say '========================================='
 Say ''
 Say 'Will remove:'
+if ($notTests) { Say "  (not $notTests`: it doesn't look like the tests, so it stays)" }
 foreach ($item in $present) { Say "  $item" }
 if ($hasAlias) { Say "  the '$alias' entry in $sshConfig" }
 $found = $present.Count -gt 0 -or $hasAlias
 if (-not $found) { Say '  (nothing: the tests aren''t installed for this user)' }
-$results = Join-Path $installDir 'Test_Results'
-$hasResults = (Test-Path -LiteralPath $results) -and (Get-ChildItem -LiteralPath $results -Force | Select-Object -First 1)
+$results = if ($installDir) { Join-Path $installDir 'Test_Results' } else { '' }
+$hasResults = $results -and (Test-Path -LiteralPath $results) -and (Get-ChildItem -LiteralPath $results -Force | Select-Object -First 1)
 if ($hasResults) { Say "  (your test results in $results are asked about separately: kept unless you say so)" }
-$inventory = Join-Path $installDir 'lab_inventory.xlsx'
-$hasInventory = Test-Path -LiteralPath $inventory
+$inventory = if ($installDir) { Join-Path $installDir 'lab_inventory.xlsx' } else { '' }
+$hasInventory = $inventory -and (Test-Path -LiteralPath $inventory)
 if ($hasInventory) { Say "  (your lab inventory, $inventory, is kept: moved to your home folder)" }
 
 $fingerprint = ''
@@ -119,9 +134,14 @@ if ($found) {
         Say 'Close every window of the tests (and any terminal open in their folder), then run this again.'
         exit 1
     }
-    $parent = Split-Path $installDir -Parent
-    if ((Test-Path -LiteralPath $parent) -and -not (Get-ChildItem -LiteralPath $parent -Force)) {
-        Remove-Item -LiteralPath $parent  # lab-tools, if now empty
+    # Folders this left empty: lab-tools (only that one: a folder the tester
+    # chose stays) and the one that held the location record.
+    $leftovers = @((Split-Path $locationFile -Parent))
+    if ($installDir -and (Split-Path (Split-Path $installDir -Parent) -Leaf) -eq 'lab-tools') {
+        $leftovers += (Split-Path $installDir -Parent) }
+    foreach ($folder in $leftovers) {
+        if ((Test-Path -LiteralPath $folder) -and -not (Get-ChildItem -LiteralPath $folder -Force)) {
+            Remove-Item -LiteralPath $folder }
     }
     if ($hasAlias) {
         Copy-Item -LiteralPath $sshConfig "$sshConfig.before-zigbee-uninstall"

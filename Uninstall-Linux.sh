@@ -18,6 +18,9 @@
 #
 #   --dry-run   list what would be removed; change nothing
 #
+# The tests' folder is the one the installer recorded in
+# ~/.config/zigbee-tests/install_location (else ~/lab-tools/platform_test_automation),
+# and it is only removed if it really is the tests (a Git copy with run_test.py).
 # ZIGBEE_INSTALL_DIR and ZIGBEE_SSH_DIR are honoured, as in the installer.
 
 set -u
@@ -29,7 +32,10 @@ finish() {
 DRY_RUN=0
 [ "${1:-}" = "--dry-run" ] && DRY_RUN=1
 
-INSTALL_DIR="${ZIGBEE_INSTALL_DIR:-$HOME/lab-tools/platform_test_automation}"
+LOCATION_FILE="$HOME/.config/zigbee-tests/install_location"
+remembered=""
+[ -f "$LOCATION_FILE" ] && remembered=$(head -n 1 "$LOCATION_FILE" | tr -d '')
+INSTALL_DIR="${ZIGBEE_INSTALL_DIR:-${remembered:-$HOME/lab-tools/platform_test_automation}}"
 SSH_DIR="${ZIGBEE_SSH_DIR:-$HOME/.ssh}"
 KEY="$SSH_DIR/zigbee_tests_deploy"
 SSH_CONFIG="$SSH_DIR/config"
@@ -62,15 +68,20 @@ say "========================================="
 say ""
 say "Will remove:"
 found=0
-for item in "$INSTALL_DIR" "$KEY" "$KEY.pub" "$SHORTCUT" "$EXTCAP"; do
+is_tests_dir() { [ -d "$1/.git" ] && [ -f "$1/run_test.py" ]; }
+if [ -e "$INSTALL_DIR" ] && ! is_tests_dir "$INSTALL_DIR"; then
+    say "  (not $INSTALL_DIR: it doesn't look like the tests, so it stays)"
+    INSTALL_DIR=""
+fi
+for item in "$INSTALL_DIR" "$KEY" "$KEY.pub" "$SHORTCUT" "$EXTCAP" "$LOCATION_FILE"; do
     if [ -e "$item" ]; then say "  $item"; found=1; fi
 done
 if has_alias; then say "  the '$ALIAS' entry in $SSH_CONFIG"; found=1; fi
 [ $found = 0 ] && say "  (nothing: the tests aren't installed for this user)"
-RESULTS="$INSTALL_DIR/Test_Results"
+RESULTS="${INSTALL_DIR:+$INSTALL_DIR/Test_Results}"
 has_results() { [ -d "$RESULTS" ] && [ -n "$(ls -A "$RESULTS" 2>/dev/null)" ]; }
 has_results && say "  (your test results in $RESULTS are asked about separately: kept unless you say so)"
-INVENTORY="$INSTALL_DIR/lab_inventory.xlsx"
+INVENTORY="${INSTALL_DIR:+$INSTALL_DIR/lab_inventory.xlsx}"
 [ -f "$INVENTORY" ] && say "  (your lab inventory, $INVENTORY, is kept: moved to your home folder)"
 
 fingerprint=""
@@ -116,9 +127,13 @@ if [ $found = 1 ]; then
         fi
         say "  Your lab inventory is now $keep"
     fi
-    rm -rf "$INSTALL_DIR"
-    rmdir "$(dirname "$INSTALL_DIR")" 2>/dev/null  # lab-tools, if now empty
-    rm -f "$KEY" "$KEY.pub" "$SHORTCUT" "$EXTCAP"
+    if [ -n "$INSTALL_DIR" ] && is_tests_dir "$INSTALL_DIR"; then
+        rm -rf "$INSTALL_DIR"
+        parent=$(dirname "$INSTALL_DIR")
+        [ "$(basename "$parent")" = "lab-tools" ] && rmdir "$parent" 2>/dev/null  # if now empty
+    fi
+    rm -f "$KEY" "$KEY.pub" "$SHORTCUT" "$EXTCAP" "$LOCATION_FILE"
+    rmdir "$(dirname "$LOCATION_FILE")" 2>/dev/null
     if has_alias; then
         cp "$SSH_CONFIG" "$SSH_CONFIG.before-zigbee-uninstall"
         # Drop the alias's block: its Host line up to the next Host/Match.
