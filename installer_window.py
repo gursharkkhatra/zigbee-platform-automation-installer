@@ -741,6 +741,11 @@ class InstallerWindow:
             if path:
                 self.form["inventory"].set(os.path.normpath(path))
         ttk.Button(form, text="Browse...", command=browse).grid(row=6, column=2, sticky="w", pady=(10, 3))
+        ttk.Label(form, foreground="gray", wraplength=420, justify="left",
+                  text="No inventory yet? Leave it empty: the next page's Fix what it can starts your own from "
+                       "the CSA lab's device list (the setup window's Make my own copy... also offers a blank "
+                       "one).").grid(
+            row=7, column=1, columnspan=2, sticky="w", padx=8)
         self.settings_status = ttk.Label(self.body, text="", foreground="#cf222e", wraplength=560)
         self.settings_status.pack(anchor="w", pady=(10, 0))
         self.next_button.configure(state="normal", text="Save and continue >")

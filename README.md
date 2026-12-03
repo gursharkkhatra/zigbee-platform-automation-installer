@@ -44,9 +44,9 @@ in your home folder).
 
 Double-click `Uninstall-Windows.cmd`, `Uninstall-Mac.command` or
 `Uninstall-Linux.sh` (the same first-time prompts as installing). It lists
-what it will remove and asks first. Your test results are kept (moved to
-a **Zigbee Test Results** folder in your home folder) unless you say
-otherwise, and it asks separately about each shared tool (Python, Git,
+what it will remove and asks first. Your own lab inventory is kept, and so
+are your test results unless you say otherwise (both are moved to your
+home folder), and it asks separately about each shared tool (Python, Git,
 Wireshark), defaulting to no. Afterwards, ask the tests' repository owner
 to delete this PC's access key; the uninstaller shows which one.
 

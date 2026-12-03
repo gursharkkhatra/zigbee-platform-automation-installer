@@ -10,6 +10,10 @@
 # added with winget (Python, Git, Wireshark): other programs can use
 # those, so the answer defaults to no.
 #
+# Kept, moved to your home folder: your own lab inventory
+# (lab_inventory.xlsx) always, and your test results unless you say
+# to delete them.
+#
 #   -DryRun   list what would be removed; change nothing
 #
 # ZIGBEE_INSTALL_DIR, ZIGBEE_SSH_DIR and ZIGBEE_DESKTOP_DIR are honoured
@@ -53,6 +57,9 @@ if (-not $found) { Say '  (nothing: the tests aren''t installed for this user)' 
 $results = Join-Path $installDir 'Test_Results'
 $hasResults = (Test-Path -LiteralPath $results) -and (Get-ChildItem -LiteralPath $results -Force | Select-Object -First 1)
 if ($hasResults) { Say "  (your test results in $results are asked about separately: kept unless you say so)" }
+$inventory = Join-Path $installDir 'lab_inventory.xlsx'
+$hasInventory = Test-Path -LiteralPath $inventory
+if ($hasInventory) { Say "  (your lab inventory, $inventory, is kept: moved to your home folder)" }
 
 $fingerprint = ''
 $keygen = Get-Command ssh-keygen -ErrorAction SilentlyContinue
@@ -90,6 +97,18 @@ if ($found) {
             Say "  Your test results are now in $keep"
         } catch {
             Say "Problem moving the test results: $($_.Exception.Message). Nothing removed."
+            exit 1
+        }
+    }
+    if ($hasInventory) {
+        $keepInventory = Join-Path $HOME 'Zigbee Lab Inventory.xlsx'
+        if (Test-Path -LiteralPath $keepInventory) {
+            $keepInventory = Join-Path $HOME "Zigbee Lab Inventory $(Get-Date -Format 'yyyy-MM-dd_HHmmss').xlsx" }
+        try {
+            Move-Item -LiteralPath $inventory $keepInventory -ErrorAction Stop
+            Say "  Your lab inventory is now $keepInventory"
+        } catch {
+            Say "Problem moving the lab inventory: $($_.Exception.Message). Close it in Excel; nothing removed."
             exit 1
         }
     }

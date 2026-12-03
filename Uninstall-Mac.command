@@ -12,6 +12,10 @@
 # added (python.org's Python, Apple's developer tools, Wireshark): other
 # programs can use those, so the answer defaults to no.
 #
+# Kept, moved to your home folder: your own lab inventory
+# (lab_inventory.xlsx) always, and your test results unless you say
+# to delete them.
+#
 #   --dry-run   list what would be removed; change nothing
 #
 # ZIGBEE_INSTALL_DIR and ZIGBEE_SSH_DIR are honoured, as in the installer.
@@ -58,6 +62,8 @@ if has_alias; then say "  the '$ALIAS' entry in $SSH_CONFIG"; found=1; fi
 RESULTS="$INSTALL_DIR/Test_Results"
 has_results() { [ -d "$RESULTS" ] && [ -n "$(ls -A "$RESULTS" 2>/dev/null)" ]; }
 has_results && say "  (your test results in $RESULTS are asked about separately: kept unless you say so)"
+INVENTORY="$INSTALL_DIR/lab_inventory.xlsx"
+[ -f "$INVENTORY" ] && say "  (your lab inventory, $INVENTORY, is kept: moved to your home folder)"
 
 fingerprint=""
 [ -f "$KEY.pub" ] && fingerprint=$(ssh-keygen -lf "$KEY.pub" 2>/dev/null)
@@ -98,6 +104,15 @@ if [ $found = 1 ]; then
             fi
             say "  Your test results are now in $keep"
         fi
+    fi
+    if [ -f "$INVENTORY" ]; then
+        keep="$HOME/Zigbee Lab Inventory.xlsx"
+        [ -e "$keep" ] && keep="$HOME/Zigbee Lab Inventory $(date +%Y-%m-%d_%H%M%S).xlsx"
+        if ! mv "$INVENTORY" "$keep"; then
+            say "Problem: the lab inventory couldn't be moved, so nothing was removed."
+            finish 1
+        fi
+        say "  Your lab inventory is now $keep"
     fi
     rm -rf "$INSTALL_DIR"
     rmdir "$(dirname "$INSTALL_DIR")" 2>/dev/null  # lab-tools, if now empty
