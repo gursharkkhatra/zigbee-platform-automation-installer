@@ -1,5 +1,5 @@
 # Stage 1 of the Zigbee platform interop tests' installer (Windows).
-# Started by Install.cmd (double-click). Makes sure Python (3.10 or newer,
+# Started by Install-Windows.cmd (double-click). Makes sure Python (3.10 or newer,
 # with Tk), Git and Wireshark are installed -- with winget, Windows' own
 # installer, asking for approval where Windows needs it -- then opens the
 # installer window (installer_window.py, next to this file) and closes.

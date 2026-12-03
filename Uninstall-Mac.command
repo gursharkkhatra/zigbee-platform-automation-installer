@@ -1,0 +1,164 @@
+#!/bin/bash
+# Removes the Zigbee platform interop tests from this Mac: everything
+# Install-Mac.command and the installer window put here. Double-click it in
+# Finder (the first time, macOS may ask you to right-click it and choose
+# Open).
+#
+# Always removed, after you confirm: the tests' folder (with its Python
+# environment and zigbee_test_config.json, which holds the Home Assistant
+# password), this Mac's deploy key, its entry in ~/.ssh/config, the
+# "Zigbee Tests" desktop shortcut and the sniffer plugin copied into
+# Wireshark. Then it asks about each shared tool the installer may have
+# added (python.org's Python, Apple's developer tools, Wireshark): other
+# programs can use those, so the answer defaults to no.
+#
+#   --dry-run   list what would be removed; change nothing
+#
+# ZIGBEE_INSTALL_DIR and ZIGBEE_SSH_DIR are honoured, as in the installer.
+
+set -u
+say() { printf '%s\n' "$*"; }
+finish() {
+    [ -t 0 ] && read -rp "Press Enter to close this window. " _
+    exit "$1"
+}
+DRY_RUN=0
+[ "${1:-}" = "--dry-run" ] && DRY_RUN=1
+
+INSTALL_DIR="${ZIGBEE_INSTALL_DIR:-$HOME/lab-tools/platform_test_automation}"
+SSH_DIR="${ZIGBEE_SSH_DIR:-$HOME/.ssh}"
+KEY="$SSH_DIR/zigbee_tests_deploy"
+SSH_CONFIG="$SSH_DIR/config"
+ALIAS="github-zigbee-tests"
+SHORTCUT="$HOME/Desktop/Zigbee Tests.command"
+EXTCAP="$HOME/.local/lib/wireshark/extcap/nrf802154_sniffer.py"
+
+as_admin() {
+    # The Mac's own password dialog. $1 is a script file, run with bash.
+    /usr/bin/osascript -e "do shell script \"/bin/bash '$1'\" with administrator privileges"
+}
+ask() {  # ask "question" -> 0 for y/yes
+    local answer
+    read -rp "$1 [y/N]: " answer
+    answer="${answer%$'\r'}"  # a Windows line ending, if piped from there
+    case "$answer" in [Yy]|[Yy][Ee][Ss]) return 0 ;; *) return 1 ;; esac
+}
+has_alias() { [ -f "$SSH_CONFIG" ] && grep -Eq "^[[:space:]]*Host[[:space:]]+$ALIAS[[:space:]]*$" "$SSH_CONFIG"; }
+
+say "Zigbee platform interop tests - uninstall"
+say "========================================="
+say ""
+say "Will remove:"
+found=0
+for item in "$INSTALL_DIR" "$KEY" "$KEY.pub" "$SHORTCUT" "$EXTCAP"; do
+    if [ -e "$item" ]; then say "  $item"; found=1; fi
+done
+if has_alias; then say "  the '$ALIAS' entry in $SSH_CONFIG"; found=1; fi
+[ $found = 0 ] && say "  (nothing: the tests aren't installed for this user)"
+RESULTS="$INSTALL_DIR/Test_Results"
+has_results() { [ -d "$RESULTS" ] && [ -n "$(ls -A "$RESULTS" 2>/dev/null)" ]; }
+has_results && say "  (your test results in $RESULTS are asked about separately: kept unless you say so)"
+
+fingerprint=""
+[ -f "$KEY.pub" ] && fingerprint=$(ssh-keygen -lf "$KEY.pub" 2>/dev/null)
+
+pythons=$(ls -d /Library/Frameworks/Python.framework/Versions/3.1[0-9] 2>/dev/null)
+tools=""
+for p in $pythons; do tools="$tools
+  python.org's Python $(basename "$p")"; done
+xcode-select -p >/dev/null 2>&1 && [ -d /Library/Developer/CommandLineTools ] && tools="$tools
+  Apple's developer tools (Git)"
+[ -d /Applications/Wireshark.app ] && tools="$tools
+  Wireshark"
+if [ -n "$tools" ]; then
+    say ""
+    say "Shared tools found (each asked about separately; other programs may use them):$tools"
+fi
+say ""
+
+if [ $DRY_RUN = 1 ]; then
+    say "--dry-run: nothing removed."
+    exit 0
+fi
+
+if [ $found = 1 ]; then
+    if ! ask "Remove the tests and their files listed above?"; then
+        say "Nothing removed."
+        finish 0
+    fi
+    if has_results; then
+        if ask "Also delete your test results? (No moves them to your home folder)"; then
+            :
+        else
+            keep="$HOME/Zigbee Test Results"
+            [ -e "$keep" ] && keep="$keep $(date +%Y-%m-%d_%H%M%S)"
+            if ! mv "$RESULTS" "$keep"; then
+                say "Problem: the test results couldn't be moved, so nothing was removed."
+                finish 1
+            fi
+            say "  Your test results are now in $keep"
+        fi
+    fi
+    rm -rf "$INSTALL_DIR"
+    rmdir "$(dirname "$INSTALL_DIR")" 2>/dev/null  # lab-tools, if now empty
+    rm -f "$KEY" "$KEY.pub" "$SHORTCUT" "$EXTCAP"
+    if has_alias; then
+        cp "$SSH_CONFIG" "$SSH_CONFIG.before-zigbee-uninstall"
+        # Drop the alias's block: its Host line up to the next Host/Match.
+        awk -v alias="$ALIAS" '
+            /^[[:space:]]*(Host|Match)[[:space:]]/ { skip = ($1 == "Host" && $2 == alias && NF == 2) }
+            !skip' "$SSH_CONFIG.before-zigbee-uninstall" > "$SSH_CONFIG"
+        say "  (the old SSH settings are kept as $SSH_CONFIG.before-zigbee-uninstall)"
+    fi
+    say "Removed the tests and their files."
+fi
+
+# --- Shared tools: each only if asked ---------------------------------------
+admin_script=$(mktemp /tmp/zigbee-uninstall.XXXXXX)
+: > "$admin_script"
+for p in $pythons; do
+    v=$(basename "$p")
+    if ask "Also remove python.org's Python $v?"; then
+        cat >> "$admin_script" <<EOF
+rm -rf "/Library/Frameworks/Python.framework/Versions/$v" "/Applications/Python $v"
+for f in /usr/local/bin/*; do
+    [ -L "\$f" ] && readlink "\$f" | grep -q "Python.framework/Versions/$v/" && rm -f "\$f"
+done
+[ "\$(readlink /Library/Frameworks/Python.framework/Versions/Current)" = "$v" ] &&
+    rm -f /Library/Frameworks/Python.framework/Versions/Current
+pkgutil --pkgs | grep -E "^org\.python\.Python\..*-$v\$" | while read -r pkg; do pkgutil --forget "\$pkg" >/dev/null; done
+EOF
+    fi
+done
+if [ -d /Library/Developer/CommandLineTools ] &&
+    ask "Also remove Apple's developer tools (Git; Homebrew and other tools need them too)?"; then
+    cat >> "$admin_script" <<'EOF'
+rm -rf /Library/Developer/CommandLineTools
+xcode-select --reset 2>/dev/null
+EOF
+fi
+if [ -d /Applications/Wireshark.app ] && ask "Also remove Wireshark?"; then
+    rm -rf /Applications/Wireshark.app 2>/dev/null ||
+        echo 'rm -rf /Applications/Wireshark.app' >> "$admin_script"
+fi
+cat >> "$admin_script" <<'EOF'
+# The framework folder, once no version is left in it.
+[ -d /Library/Frameworks/Python.framework/Versions ] &&
+    [ -z "$(ls -A /Library/Frameworks/Python.framework/Versions 2>/dev/null)" ] &&
+    rm -rf /Library/Frameworks/Python.framework
+EOF
+if grep -q 'rm -rf "/Library/Frameworks\|CommandLineTools\|Wireshark.app' "$admin_script"; then
+    say "Removing the chosen tools (approve with your Mac password)..."
+    if as_admin "$admin_script"; then say "  Done."; else say "  Problem: they couldn't all be removed."; fi
+fi
+rm -f "$admin_script"
+
+say ""
+if [ -n "$fingerprint" ]; then
+    say "Last step, on GitHub: the tests' repo (platform_test_automation) > Settings > Deploy keys."
+    say "Delete this Mac's key (its title is what was typed when it was added):"
+    say "  $fingerprint"
+    say "Until then the key can still read the repo, though it no longer exists on this Mac."
+fi
+say "Uninstall finished. To install again, double-click Install-Mac.command."
+finish 0

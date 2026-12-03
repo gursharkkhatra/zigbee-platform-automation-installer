@@ -2,7 +2,7 @@
 """
 installer_window.py -- the Zigbee platform interop tests' installer window.
 
-Stage 2 of the installer. Double-clicking "Install" (Install.cmd on Windows)
+Stage 2 of the installer. Double-clicking "Install" (Install-Windows.cmd on Windows)
 first makes sure Python, Git and Wireshark are on this PC, then opens this
 window, which takes the user through:
 

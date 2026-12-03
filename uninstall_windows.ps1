@@ -1,0 +1,136 @@
+# Removes the Zigbee platform interop tests from this PC: everything
+# Install-Windows.cmd and the installer window put here. Started by
+# Uninstall-Windows.cmd (double-click).
+#
+# Always removed, after you confirm: the tests' folder (with its Python
+# environment and zigbee_test_config.json, which holds the Home Assistant
+# password), this PC's deploy key, its entry in .ssh\config, the
+# "Zigbee Tests" desktop shortcut and the sniffer plugin copied into
+# Wireshark. Then it asks about each shared tool the installer may have
+# added with winget (Python, Git, Wireshark): other programs can use
+# those, so the answer defaults to no.
+#
+#   -DryRun   list what would be removed; change nothing
+#
+# ZIGBEE_INSTALL_DIR, ZIGBEE_SSH_DIR and ZIGBEE_DESKTOP_DIR are honoured
+# (the first two as in the installer; the last for testing).
+param([switch]$DryRun)
+
+# Not 'Stop' globally: in Windows PowerShell 5.1 a native command's stderr
+# (winget, ssh-keygen) would then throw. The removals stop on error themselves.
+$ErrorActionPreference = 'Continue'
+function Say($text) { Write-Host $text }
+function Ask($question) {
+    $answer = Read-Host "$question [y/N]"
+    return $answer -match '^(y|yes)$'
+}
+
+$installDir = if ($env:ZIGBEE_INSTALL_DIR) { $env:ZIGBEE_INSTALL_DIR } else {
+    Join-Path $HOME 'lab-tools\platform_test_automation' }
+$sshDir = if ($env:ZIGBEE_SSH_DIR) { $env:ZIGBEE_SSH_DIR } else { Join-Path $HOME '.ssh' }
+$desktop = if ($env:ZIGBEE_DESKTOP_DIR) { $env:ZIGBEE_DESKTOP_DIR } else {
+    [Environment]::GetFolderPath('Desktop') }
+$key = Join-Path $sshDir 'zigbee_tests_deploy'
+$sshConfig = Join-Path $sshDir 'config'
+$alias = 'github-zigbee-tests'
+$extcap = if ($env:APPDATA) { Join-Path $env:APPDATA 'Wireshark\extcap' } else { $null }
+
+$items = @($installDir, $key, "$key.pub", (Join-Path $desktop 'Zigbee Tests.lnk'))
+if ($extcap) { $items += (Join-Path $extcap 'nrf802154_sniffer.py'), (Join-Path $extcap 'nrf802154_sniffer.bat') }
+$present = @($items | Where-Object { Test-Path -LiteralPath $_ })
+$aliasPattern = "^\s*Host\s+$([regex]::Escape($alias))\s*$"
+$hasAlias = (Test-Path -LiteralPath $sshConfig) -and
+    (@(Get-Content -LiteralPath $sshConfig) -match $aliasPattern).Count -gt 0
+
+Say 'Zigbee platform interop tests - uninstall'
+Say '========================================='
+Say ''
+Say 'Will remove:'
+foreach ($item in $present) { Say "  $item" }
+if ($hasAlias) { Say "  the '$alias' entry in $sshConfig" }
+$found = $present.Count -gt 0 -or $hasAlias
+if (-not $found) { Say '  (nothing: the tests aren''t installed for this user)' }
+$results = Join-Path $installDir 'Test_Results'
+$hasResults = (Test-Path -LiteralPath $results) -and (Get-ChildItem -LiteralPath $results -Force | Select-Object -First 1)
+if ($hasResults) { Say "  (your test results in $results are asked about separately: kept unless you say so)" }
+
+$fingerprint = ''
+$keygen = Get-Command ssh-keygen -ErrorAction SilentlyContinue
+if ((Test-Path -LiteralPath "$key.pub") -and $keygen) { $fingerprint = (& $keygen.Source -lf "$key.pub") 2>$null }
+
+# The shared tools Install-Windows.cmd installs with winget, if winget lists them.
+$tools = [ordered]@{ 'Python.Python.3.14' = 'Python 3.14'; 'Python.Python.3.13' = 'Python 3.13';
+                     'Git.Git' = 'Git'; 'WiresharkFoundation.Wireshark' = 'Wireshark' }
+$installedTools = [ordered]@{}
+if (Get-Command winget -ErrorAction SilentlyContinue) {
+    foreach ($id in $tools.Keys) {
+        $listed = & winget list --id $id -e --accept-source-agreements 2>$null | Out-String
+        if ($LASTEXITCODE -eq 0 -and $listed -match [regex]::Escape($id)) { $installedTools[$id] = $tools[$id] }
+    }
+}
+if ($installedTools.Count) {
+    Say ''
+    Say 'Shared tools found (each asked about separately; other programs may use them):'
+    foreach ($name in $installedTools.Values) { Say "  $name" }
+}
+Say ''
+
+if ($DryRun) { Say '-DryRun: nothing removed.'; exit 0 }
+
+if ($found) {
+    if (-not (Ask 'Remove the tests and their files listed above? Close the Zigbee Tests window first.')) {
+        Say 'Nothing removed.'
+        exit 0
+    }
+    if ($hasResults -and -not (Ask 'Also delete your test results? (No moves them to your home folder)')) {
+        $keep = Join-Path $HOME 'Zigbee Test Results'
+        if (Test-Path -LiteralPath $keep) { $keep = "$keep $(Get-Date -Format 'yyyy-MM-dd_HHmmss')" }
+        try {
+            Move-Item -LiteralPath $results $keep -ErrorAction Stop
+            Say "  Your test results are now in $keep"
+        } catch {
+            Say "Problem moving the test results: $($_.Exception.Message). Nothing removed."
+            exit 1
+        }
+    }
+    try {
+        foreach ($item in $present) { Remove-Item -LiteralPath $item -Recurse -Force -ErrorAction Stop }
+    } catch {
+        Say "Problem: $($_.Exception.Message)"
+        Say 'Close every window of the tests (and any terminal open in their folder), then run this again.'
+        exit 1
+    }
+    $parent = Split-Path $installDir -Parent
+    if ((Test-Path -LiteralPath $parent) -and -not (Get-ChildItem -LiteralPath $parent -Force)) {
+        Remove-Item -LiteralPath $parent  # lab-tools, if now empty
+    }
+    if ($hasAlias) {
+        Copy-Item -LiteralPath $sshConfig "$sshConfig.before-zigbee-uninstall"
+        # Drop the alias's block: its Host line up to the next Host/Match.
+        $kept = New-Object System.Collections.Generic.List[string]
+        $skip = $false
+        foreach ($line in Get-Content -LiteralPath $sshConfig) {
+            if ($line -match '^\s*(Host|Match)\s') { $skip = $line -match $aliasPattern }
+            if (-not $skip) { $kept.Add($line) }
+        }
+        [IO.File]::WriteAllLines($sshConfig, $kept)
+        Say "  (the old SSH settings are kept as $sshConfig.before-zigbee-uninstall)"
+    }
+    Say 'Removed the tests and their files.'
+}
+
+foreach ($id in $installedTools.Keys) {
+    if (Ask "Also remove $($installedTools[$id])?") {
+        & winget uninstall --id $id -e --silent --accept-source-agreements
+        if ($LASTEXITCODE -eq 0) { Say '  Done.' } else { Say "  Problem: winget couldn't remove it (exit $LASTEXITCODE)." }
+    }
+}
+
+Say ''
+if ($fingerprint) {
+    Say 'Last step, on GitHub: the tests'' repo (platform_test_automation) > Settings > Deploy keys.'
+    Say 'Delete this PC''s key (its title is what was typed when it was added):'
+    Say "  $fingerprint"
+    Say 'Until then the key can still read the repo, though it no longer exists on this PC.'
+}
+Say 'Uninstall finished. To install again, double-click Install-Windows.cmd.'

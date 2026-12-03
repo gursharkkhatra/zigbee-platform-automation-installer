@@ -13,9 +13,9 @@ to it, with the repository owner's approval.
 
    | Computer | Double-click | The first time |
    |---|---|---|
-   | **Windows 10 or 11** | `Install.cmd` | If Windows says "Windows protected your PC", click **More info**, then **Run anyway**. Approve any "Do you want to allow…" prompts. |
-   | **Mac** | `Install.command` | If macOS says it can't be opened, right-click it, choose **Open**, then **Open** again. Enter your Mac password when asked. |
-   | **Linux / Raspberry Pi** | `install.sh` | Choose **Execute** (or **Run in Terminal**). Enter your password when asked. |
+   | **Windows 10 or 11** | `Install-Windows.cmd` | If Windows says "Windows protected your PC", click **More info**, then **Run anyway**. Approve any "Do you want to allow…" prompts. |
+   | **Mac** | `Install-Mac.command` | If macOS says it can't be opened, right-click it, choose **Open**, then **Open** again. Enter your Mac password when asked. |
+   | **Linux / Raspberry Pi** | `Install-Linux.sh` | Choose **Execute** (or **Run in Terminal**). Enter your password when asked. |
 
    It installs whatever is missing (Python, Git, Wireshark), then opens the
    installer window.
@@ -39,6 +39,16 @@ tests later, press **Update...** in that window.
 The full setup guide, `SETUP.md`, comes with the tests: it's in the
 folder the installer downloaded them to (`lab-tools/platform_test_automation`
 in your home folder).
+
+## Uninstall
+
+Double-click `Uninstall-Windows.cmd`, `Uninstall-Mac.command` or
+`Uninstall-Linux.sh` (the same first-time prompts as installing). It lists
+what it will remove and asks first. Your test results are kept (moved to
+a **Zigbee Test Results** folder in your home folder) unless you say
+otherwise, and it asks separately about each shared tool (Python, Git,
+Wireshark), defaulting to no. Afterwards, ask the tests' repository owner
+to delete this PC's access key; the uninstaller shows which one.
 
 ## What this repository holds
 

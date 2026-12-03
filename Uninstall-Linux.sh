@@ -1,0 +1,137 @@
+#!/usr/bin/env bash
+# Removes the Zigbee platform interop tests from this Linux PC (Raspberry Pi
+# included): everything Install-Linux.sh and the installer window put here.
+# Double-click it in the file manager and choose "Execute in Terminal" (or
+# "Run in Terminal").
+#
+# Always removed, after you confirm: the tests' folder (with its Python
+# environment and zigbee_test_config.json, which holds the Home Assistant
+# password), this PC's deploy key, its entry in ~/.ssh/config, the desktop
+# shortcut and the sniffer plugin copied into Wireshark. Then it asks about
+# the apt packages the installer may have added that the system itself
+# doesn't need (tshark, python3-tk, python3-venv); the answer defaults to
+# no. python3, git and ssh are never removed: Linux itself uses them.
+#
+#   --dry-run   list what would be removed; change nothing
+#
+# ZIGBEE_INSTALL_DIR and ZIGBEE_SSH_DIR are honoured, as in the installer.
+
+set -u
+say() { printf '%s\n' "$*"; }
+finish() {
+    [ -t 0 ] && read -rp "Press Enter to close this window. " _
+    exit "$1"
+}
+DRY_RUN=0
+[ "${1:-}" = "--dry-run" ] && DRY_RUN=1
+
+INSTALL_DIR="${ZIGBEE_INSTALL_DIR:-$HOME/lab-tools/platform_test_automation}"
+SSH_DIR="${ZIGBEE_SSH_DIR:-$HOME/.ssh}"
+KEY="$SSH_DIR/zigbee_tests_deploy"
+SSH_CONFIG="$SSH_DIR/config"
+ALIAS="github-zigbee-tests"
+SHORTCUT="$HOME/Desktop/zigbee-tests.desktop"
+EXTCAP="$HOME/.local/lib/wireshark/extcap/nrf802154_sniffer.py"
+OPTIONAL_PACKAGES="tshark python3-tk python3-venv"
+
+have() { command -v "$1" >/dev/null 2>&1; }
+as_admin() {
+    if [ "$(id -u)" = "0" ]; then
+        "$@"
+    elif [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && have pkexec; then
+        pkexec env DEBIAN_FRONTEND=noninteractive "$@"
+    else
+        sudo env DEBIAN_FRONTEND=noninteractive "$@"
+    fi
+}
+ask() {
+    local answer
+    read -rp "$1 [y/N]: " answer
+    answer="${answer%$'\r'}"  # a Windows line ending, if piped from there
+    case "$answer" in [Yy]|[Yy][Ee][Ss]) return 0 ;; *) return 1 ;; esac
+}
+has_alias() { [ -f "$SSH_CONFIG" ] && grep -Eq "^[[:space:]]*Host[[:space:]]+$ALIAS[[:space:]]*$" "$SSH_CONFIG"; }
+installed() { have dpkg-query && dpkg-query -W -f='${Status}' "$1" 2>/dev/null | grep -q "install ok installed"; }
+
+say "Zigbee platform interop tests - uninstall"
+say "========================================="
+say ""
+say "Will remove:"
+found=0
+for item in "$INSTALL_DIR" "$KEY" "$KEY.pub" "$SHORTCUT" "$EXTCAP"; do
+    if [ -e "$item" ]; then say "  $item"; found=1; fi
+done
+if has_alias; then say "  the '$ALIAS' entry in $SSH_CONFIG"; found=1; fi
+[ $found = 0 ] && say "  (nothing: the tests aren't installed for this user)"
+RESULTS="$INSTALL_DIR/Test_Results"
+has_results() { [ -d "$RESULTS" ] && [ -n "$(ls -A "$RESULTS" 2>/dev/null)" ]; }
+has_results && say "  (your test results in $RESULTS are asked about separately: kept unless you say so)"
+
+fingerprint=""
+[ -f "$KEY.pub" ] && fingerprint=$(ssh-keygen -lf "$KEY.pub" 2>/dev/null)
+
+present=""
+for pkg in $OPTIONAL_PACKAGES; do installed "$pkg" && present="$present $pkg"; done
+if [ -n "$present" ]; then
+    say ""
+    say "Packages found that the tests needed (each asked about separately):$present"
+fi
+say ""
+
+if [ $DRY_RUN = 1 ]; then
+    say "--dry-run: nothing removed."
+    exit 0
+fi
+
+if [ $found = 1 ]; then
+    if ! ask "Remove the tests and their files listed above?"; then
+        say "Nothing removed."
+        finish 0
+    fi
+    if has_results; then
+        if ask "Also delete your test results? (No moves them to your home folder)"; then
+            :
+        else
+            keep="$HOME/Zigbee Test Results"
+            [ -e "$keep" ] && keep="$keep $(date +%Y-%m-%d_%H%M%S)"
+            if ! mv "$RESULTS" "$keep"; then
+                say "Problem: the test results couldn't be moved, so nothing was removed."
+                finish 1
+            fi
+            say "  Your test results are now in $keep"
+        fi
+    fi
+    rm -rf "$INSTALL_DIR"
+    rmdir "$(dirname "$INSTALL_DIR")" 2>/dev/null  # lab-tools, if now empty
+    rm -f "$KEY" "$KEY.pub" "$SHORTCUT" "$EXTCAP"
+    if has_alias; then
+        cp "$SSH_CONFIG" "$SSH_CONFIG.before-zigbee-uninstall"
+        # Drop the alias's block: its Host line up to the next Host/Match.
+        awk -v alias="$ALIAS" '
+            /^[[:space:]]*(Host|Match)[[:space:]]/ { skip = ($1 == "Host" && $2 == alias && NF == 2) }
+            !skip' "$SSH_CONFIG.before-zigbee-uninstall" > "$SSH_CONFIG"
+        say "  (the old SSH settings are kept as $SSH_CONFIG.before-zigbee-uninstall)"
+    fi
+    say "Removed the tests and their files."
+fi
+
+remove=""
+for pkg in $present; do
+    ask "Also remove $pkg?" && remove="$remove $pkg"
+done
+if [ -n "$remove" ]; then
+    say "Removing:$remove (enter your password if asked)..."
+    # shellcheck disable=SC2086
+    if as_admin apt-get remove -y -q $remove; then say "  Done."; else say "  Problem: see above."; fi
+fi
+
+say ""
+if [ -n "$fingerprint" ]; then
+    say "Last step, on GitHub: the tests' repo (platform_test_automation) > Settings > Deploy keys."
+    say "Delete this PC's key (its title is what was typed when it was added):"
+    say "  $fingerprint"
+    say "Until then the key can still read the repo, though it no longer exists on this PC."
+fi
+say "You stay in the dialout group (serial ports); other tools may need it."
+say "Uninstall finished. To install again, run Install-Linux.sh."
+finish 0
