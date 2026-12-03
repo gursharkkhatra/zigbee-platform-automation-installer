@@ -47,6 +47,9 @@ CHECK_ONLY=0
 PY_VERSION="3.14.10"
 PY_PKG_URL="https://www.python.org/ftp/python/${PY_VERSION}/python-${PY_VERSION}-macos11.pkg"
 WIRESHARK_PAGE="https://www.wireshark.org/download.html"
+# One universal disk image for Intel and Apple Silicon since Wireshark 4.6 (the
+# separate "Latest Arm 64"/"Latest Intel 64" images it replaced are gone: 404).
+WIRESHARK_DMG_URL="https://www.wireshark.org/download/osx/Wireshark%20Latest.dmg"
 
 find_python() {
     # The newest Python 3.10+ with a working Tk (Apple's own python3 is too old).
@@ -119,14 +122,14 @@ if ! have_dev_tools; then
 fi
 
 if ! have_wireshark; then
-    case "$(uname -m)" in arm64) arch="Arm%2064" ;; *) arch="Intel%2064" ;; esac
     say "Installing Wireshark..."
     mount=/tmp/zigbee-wireshark
     if curl -fL --progress-bar -o /tmp/zigbee-wireshark.dmg \
-            "https://www.wireshark.org/download/osx/Wireshark%20Latest%20${arch}.dmg" &&
+            "$WIRESHARK_DMG_URL" &&
         hdiutil attach -nobrowse -quiet -mountpoint "$mount" /tmp/zigbee-wireshark.dmg &&
-        { cp -R "$mount/Wireshark.app" /Applications/ 2>/dev/null ||
-          as_admin "cp -R '$mount/Wireshark.app' /Applications/"; }; then
+        app=$(ls -d "$mount"/Wireshark*.app 2>/dev/null | head -n 1) && [ -n "$app" ] &&
+        { cp -R "$app" /Applications/Wireshark.app 2>/dev/null ||
+          as_admin "cp -R '$app' /Applications/Wireshark.app"; }; then
         say "  Wireshark installed."
     else
         say "  Wireshark couldn't be installed automatically: its download page is opening. Install it"
