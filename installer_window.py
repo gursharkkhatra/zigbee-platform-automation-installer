@@ -260,7 +260,9 @@ def install(log):
         log("Setting up the repo's own Python environment (.venv).")
         _stream([sys.executable, "-m", "venv", os.path.join(target, ".venv")], log)
     log("Installing the project's Python packages.")
-    _stream([venv_python(), "-m", "pip", "install", "--disable-pip-version-check", "-r",
+    # --prefer-binary: an older ready-built package rather than a source
+    # build of a newer one (bcrypt 5.1.0 had no Intel-Mac build, 2026-12-01).
+    _stream([venv_python(), "-m", "pip", "install", "--disable-pip-version-check", "--prefer-binary", "-r",
              os.path.join(target, "requirements.txt")], log)
     log("Done.")
 
