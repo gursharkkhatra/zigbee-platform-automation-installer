@@ -5,17 +5,31 @@ what the tests need, downloads them, and checks your setup. The tests
 themselves are in a private repository: this installer gets your PC access
 to it, with the repository owner's approval.
 
+## Before you start
+
+Ask your lab (in person or by direct message, never in a shared document)
+for:
+
+- **who the tests' repository owner is:** they add this PC's access key
+  during the install;
+- the **Home Assistant host's address**, and the **password** of its
+  Terminal & SSH add-on.
+
+Have the **sniffer** (the nRF52840 USB dongle) plugged in before you start.
+
 ## Install
 
 1. **Download this installer:** click the green **Code** button above, then
-   **Download ZIP**, and unzip it anywhere (your Downloads folder is fine).
-2. **Double-click the installer for your computer:**
+   **Download ZIP**. Unzip it anywhere (your Downloads folder is fine). On
+   a Mac, Safari usually unzips it for you: you'll find a folder named
+   `zigbee-platform-automation-installer-main` in Downloads.
+2. **Run the installer for your computer:**
 
-   | Computer | Double-click | The first time |
+   | Computer | Run | The first time |
    |---|---|---|
-   | **Windows 10 or 11** | `Install-Windows.cmd` | If Windows says "Windows protected your PC", click **More info**, then **Run anyway**. Approve any "Do you want to allow…" prompts. |
-   | **Mac** | `Install-Mac.command` | macOS blocks it the first time: see **On a Mac** below. |
-   | **Linux / Raspberry Pi** | `Install-Linux.sh` | Choose **Execute** (or **Run in Terminal**). Enter your password when asked. |
+   | **Windows 10 or 11** | double-click `Install-Windows.cmd` | Windows may warn you. If it says "Windows protected your PC", click **More info**, then **Run anyway**; if it says "Open File – Security Warning", click **Run**. Approve any "Do you want to allow…" prompts. |
+   | **Mac** | double-click `Install-Mac.command` | macOS blocks it the first time: see **On a Mac** below. |
+   | **Linux / Raspberry Pi** | right-click `Install-Linux.sh` and choose **Run as a Program** or **Execute in Terminal** (the names vary by desktop) | If it opens in a text editor instead, see **On Linux** below. Enter your password when asked. |
 
    **On a Mac: letting the installer run.** macOS won't run a script
    downloaded from the internet until you allow it, once per script (the
@@ -38,11 +52,18 @@ to it, with the repository owner's approval.
    a space after it, drag the file into the Terminal window, and press
    Return.
 
-   While it runs, macOS may also ask for your **Mac password** (to
-   install Python or Wireshark; nothing shows while you type it), to
-   install Apple's **developer tools** (click **Install**; they include
-   Git), and whether **Terminal** may control **Terminal** (click **OK**:
-   that's how its window closes itself when done).
+   While it runs, macOS may also ask, each in its own window: for your
+   **Mac password** (or Touch ID), to install Python or Wireshark; to
+   install Apple's **developer tools** (click **Install** and wait a few
+   minutes; they include Git); and whether **Terminal** may control
+   **Terminal** (click **OK**: that's how its window closes itself when
+   done).
+
+   **On Linux: if double-clicking opens a text editor** (Ubuntu does
+   this), or nothing seems to happen: open a terminal in the unzipped
+   folder (right-click inside it → **Open in Terminal**) and type
+   `bash Install-Linux.sh`, then press Enter. Always run it in a terminal
+   window: its messages and questions appear there.
 
    It installs whatever is missing (Python, Git, Wireshark), then opens the
    installer window.
@@ -52,18 +73,69 @@ to it, with the repository owner's approval.
    - **Download:** it downloads the tests and what they need, into a folder
      it suggests (`lab-tools/platform_test_automation` in your home folder)
      or one you pick.
-   - **Lab settings:** your lab's Home Assistant address and password (ask
-     your lab for them, in person or by direct message), and the sniffer's
-     port.
+   - **Lab settings:** your lab's Home Assistant address and password, and
+     the sniffer's port.
    - **Checks:** checks everything, and fixes what it can.
    - **Finish:** puts a **Zigbee Tests** shortcut on your desktop.
 
 Running it again is safe: it only does what isn't done yet.
 
+### A Raspberry Pi with no screen
+
+The installer window needs a screen. On a Pi you reach only by SSH, do this
+instead (the tests' full guide, `SETUP.md`, Step 2, explains each step):
+
+1. Download and run the first part of the installer, which installs what's
+   missing:
+   ```
+   wget https://github.com/gursharkkhatra/zigbee-platform-automation-installer/archive/refs/heads/main.zip
+   unzip main.zip
+   bash zigbee-platform-automation-installer-main/Install-Linux.sh
+   ```
+   Then log out and back in, so you can use the sniffer's serial port.
+2. Make this PC's access key, and show its public half:
+   ```
+   mkdir -p ~/.ssh
+   ssh-keygen -t ed25519 -N "" -C "zigbee-tests-$(hostname)" -f ~/.ssh/zigbee_tests_deploy
+   cat ~/.ssh/zigbee_tests_deploy.pub
+   ```
+   Send that one line to the tests' repository owner.
+3. Tell SSH to use it for the tests' repository:
+   ```
+   printf '\nHost github-zigbee-tests\n  HostName github.com\n  User git\n  IdentityFile ~/.ssh/zigbee_tests_deploy\n  IdentitiesOnly yes\n' >> ~/.ssh/config
+   ```
+4. Once the owner has added the key, download the tests and set up their
+   Python:
+   ```
+   mkdir -p ~/lab-tools && cd ~/lab-tools
+   git clone git@github-zigbee-tests:gursharkkhatra/platform_test_automation.git
+   cd platform_test_automation
+   python3 -m venv .venv
+   .venv/bin/python -m pip install --prefer-binary -r requirements.txt
+   ```
+   The first time, SSH asks whether to trust `github.com`: type `yes`.
+5. Make the settings file and check everything; it asks for what it needs:
+   ```
+   .venv/bin/python doctor.py --fix
+   ```
+
+From here on, `SETUP.md` in that folder is the full guide.
+
 ## After installing
 
-Open **Zigbee Tests** from your desktop. To get a newer version of the
-tests later, press **Update...** in that window.
+- Open **Zigbee Tests** from your desktop. **On a Mac** it opens in a
+  Terminal window next to the setup window: leave that Terminal window
+  open while you use the tests (closing it closes them). Buttons such as
+  **Run** open their own Terminal window; the first time, macOS may ask
+  whether Terminal may control Terminal: click **OK** (it's what lets
+  them open).
+- **On Linux,** if the desktop shortcut won't open the first time,
+  right-click it and choose **Allow Launching**.
+- **Testing a Silicon Labs board?** Also install Simplicity Studio, for the
+  board's USB driver (not on a Raspberry Pi).
+- **On Linux,** log out and back in once, so you can use serial ports.
+- To get a newer version of the tests later, press **Update...** in the
+  setup window.
 
 The full setup guide, `SETUP.md`, comes with the tests: it's in the
 folder the installer downloaded them to (`lab-tools/platform_test_automation`
@@ -71,13 +143,15 @@ in your home folder, unless you picked another).
 
 ## Uninstall
 
-Double-click `Uninstall-Windows.cmd`, `Uninstall-Mac.command` or
-`Uninstall-Linux.sh` (the same first-time prompts as installing). It lists
-what it will remove and asks first. Your own lab inventory is kept, and so
-are your test results unless you say otherwise (both are moved to your
-home folder), and it asks separately about each shared tool (Python, Git,
-Wireshark), defaulting to no. Afterwards, ask the tests' repository owner
-to delete this PC's access key; the uninstaller shows which one.
+Close the **Zigbee Tests** window first. Then run `Uninstall-Windows.cmd`,
+`Uninstall-Mac.command` or `Uninstall-Linux.sh` (the same first-time
+prompts as installing; on Linux, in a terminal: `bash Uninstall-Linux.sh`).
+It lists what it will remove and asks first. Your own lab inventory is
+kept, and so are your test results unless you say otherwise (both are moved
+to your home folder), and it asks separately about each shared tool
+(Python, Git, Wireshark), defaulting to no. Afterwards, ask the tests'
+repository owner to delete this PC's access key; the uninstaller shows
+which one.
 
 ## What this repository holds
 

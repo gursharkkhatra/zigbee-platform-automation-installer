@@ -51,7 +51,7 @@ function Install-Package([string]$name, [string[]]$ids, [string[]]$extra) {
     if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
         throw "winget (Windows' App Installer) isn't available, so $name can't be installed automatically. " +
               "Install it from the Microsoft Store (search 'App Installer'), or install $name yourself, " +
-              "then double-click Install again."
+              "then double-click Install-Windows.cmd again."
     }
     foreach ($id in $ids) {
         Say "  Installing $name ($id). Approve the Windows prompt if one appears..."
@@ -59,7 +59,7 @@ function Install-Package([string]$name, [string[]]$ids, [string[]]$extra) {
         if ($LASTEXITCODE -eq 0) { Update-SessionPath; return }
         Say "  ($id didn't install, exit $LASTEXITCODE)"
     }
-    throw "$name couldn't be installed with winget. Install it yourself, then double-click Install again."
+    throw "$name couldn't be installed with winget. Install it yourself, then double-click Install-Windows.cmd again."
 }
 
 Say 'Zigbee platform interop tests - installer'
@@ -89,7 +89,7 @@ try {
         # A per-user install: no administrator approval needed.
         Install-Package 'Python' @('Python.Python.3.14', 'Python.Python.3.13') @('--scope', 'user')
         $python = Find-Python
-        if (-not $python) { throw 'Python was installed but isn''t found yet. Double-click Install again.' }
+        if (-not $python) { throw 'Python was installed but isn''t found yet. Double-click Install-Windows.cmd again.' }
     }
     if (-not $git) { Install-Package 'Git' @('Git.Git') @() }
     if (-not $wireshark) {

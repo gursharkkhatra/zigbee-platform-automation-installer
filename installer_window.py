@@ -52,6 +52,13 @@ def windows():
     return sys.platform == "win32"
 
 
+def install_script():
+    """This OS's installer script, as people see it named."""
+    if windows():
+        return "Install-Windows.cmd"
+    return "Install-Mac.command" if sys.platform == "darwin" else "Install-Linux.sh"
+
+
 def preview():
     return bool(os.environ.get("ZIGBEE_PREVIEW"))
 
@@ -668,7 +675,7 @@ class InstallerWindow:
             self.complete()
         else:
             ttk.Label(self.body, foreground="#cf222e", wraplength=560, justify="left",
-                      text="Something needed is missing. Close this window and double-click Install again: "
+                      text=f"Something needed is missing. Close this window and run {install_script()} again: "
                            "it installs what's missing.").pack(anchor="w", pady=(14, 0))
 
     # --- 2. Access ----------------------------------------------------------

@@ -101,7 +101,7 @@ if [ -z "$PYTHON" ]; then
     fi
     if [ -z "$PYTHON" ]; then
         say "Problem: Python couldn't be installed. Install it from https://www.python.org/downloads/macos/"
-        say "then double-click Install again."
+        say "then double-click Install-Mac.command again."
         open "https://www.python.org/downloads/macos/"
         finish 1
     fi
@@ -116,7 +116,7 @@ if ! have_dev_tools; then
         sleep 10
     done
     if ! have_dev_tools; then
-        say "Problem: the developer tools didn't finish installing. Double-click Install again once they have."
+        say "Problem: the developer tools didn't finish installing. Double-click Install-Mac.command again once they have."
         finish 1
     fi
 fi

@@ -108,7 +108,8 @@ fi
 if [ -z "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
     say ""
     say "Everything is installed, but there's no desktop here for the installer window."
-    say "Follow SETUP.md's command-line steps instead (Step 2 onwards)."
+    say "Follow \"A Raspberry Pi with no screen\" in this installer's README.md (next to this"
+    say "script, or on its GitHub page), from its step 2."
     finish 0
 fi
 
