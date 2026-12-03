@@ -12,8 +12,32 @@
 set -u
 cd "$(dirname "$0")" || exit 1
 say() { printf '%s\n' "$*"; }
+detached() {
+    # Runs "$@" in the background, detached from this Terminal window (its
+    # own session, no terminal), so the window can close without asking
+    # whether to stop it, and closing it doesn't stop it.
+    if [ -x /usr/bin/perl ]; then
+        /usr/bin/perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV or exit 1' "$@" </dev/null >/dev/null 2>&1 &
+    else  # still runs; the window may then ask before closing
+        nohup "$@" </dev/null >/dev/null 2>&1 &
+    fi
+}
+close_this_window() {
+    # Terminal keeps a finished script's window open ("[Process completed]").
+    # This asks it to close this window (found by its terminal device, so no
+    # other window is touched) a moment after the script has exited. The
+    # first time, macOS may ask to let Terminal control Terminal; if that's
+    # refused, or anything else fails, the window just stays open.
+    [ "${TERM_PROGRAM:-}" = "Apple_Terminal" ] || return 0
+    local me
+    me=$(tty 2>/dev/null) || return 0
+    detached /usr/bin/osascript -e 'on run argv' -e 'delay 1' -e 'tell application "Terminal"' \
+        -e 'repeat with w in windows' -e 'if tty of selected tab of w is item 1 of argv then' \
+        -e 'close w' -e 'exit repeat' -e 'end if' -e 'end repeat' -e 'end tell' -e 'end run' "$me"
+}
 finish() {
     read -rp "Press Enter to close this window. " _
+    close_this_window
     exit "$1"
 }
 CHECK_ONLY=0
@@ -114,7 +138,8 @@ if ! have_wireshark; then
 fi
 
 say "Opening the installer window..."
-nohup "$PYTHON" installer_window.py >/dev/null 2>&1 &
+detached "$PYTHON" installer_window.py
 sleep 2
-say "You can close this Terminal window."
+say "The installer window is open; this Terminal window closes now."
+close_this_window
 exit 0

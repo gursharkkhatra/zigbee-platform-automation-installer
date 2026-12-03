@@ -14,7 +14,7 @@ to it, with the repository owner's approval.
    | Computer | Double-click | The first time |
    |---|---|---|
    | **Windows 10 or 11** | `Install-Windows.cmd` | If Windows says "Windows protected your PC", click **More info**, then **Run anyway**. Approve any "Do you want to allow…" prompts. |
-   | **Mac** | `Install-Mac.command` | If macOS says it can't be opened, right-click it, choose **Open**, then **Open** again. Enter your Mac password when asked. |
+   | **Mac** | `Install-Mac.command` | If macOS says it can't be opened: click **Done**, open **System Settings → Privacy & Security**, scroll down and click **Open Anyway** next to it (older macOS: right-click it, choose **Open**, then **Open** again). Enter your Mac password when asked. If macOS asks whether Terminal may control Terminal, click **OK**: that's how its window closes itself when done. |
    | **Linux / Raspberry Pi** | `Install-Linux.sh` | Choose **Execute** (or **Run in Terminal**). Enter your password when asked. |
 
    It installs whatever is missing (Python, Git, Wireshark), then opens the
