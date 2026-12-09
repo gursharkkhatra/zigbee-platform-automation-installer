@@ -71,7 +71,8 @@ Have the **sniffer** (the nRF52840 USB dongle) plugged in before you start.
    the installer window.
 3. **Follow the installer window.** Its steps:
    - **Access:** it shows this PC's access key. Copy it and send it to the
-     tests' repository owner. Once they've added it, press **Check access**.
+     tests' repository owner, or press **Email it to the owner...** to have
+     your mail app write the email (it asks for their address). Once they've added it, press **Check access**.
      If the key is already on GitHub (installing again without uninstalling
      first), the page finds that by itself: just press **Next**.
    - **Download:** it downloads the tests and what they need, into a folder
@@ -155,7 +156,7 @@ kept, and so are your test results unless you say otherwise (both are moved
 to your home folder), and it asks separately about each shared tool
 (Python, Git, Wireshark, LibreOffice), defaulting to no. Afterwards, ask the tests'
 repository owner to delete this PC's access key; the uninstaller shows
-which one.
+which one, and offers to open an email to them with it.
 
 ## What this repository holds
 

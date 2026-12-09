@@ -229,6 +229,43 @@ def ensure_key():
         return f.read().strip()
 
 
+# The tests' repo owner's address, kept in the (private) tests' repo, not in
+# this public installer (tester, 2026-12-09). Before the download it isn't
+# here yet, so the Access page asks for it.
+OWNER_FILE = "repo_owner_email.txt"
+
+
+def known_owner_email():
+    """The owner's address from a copy of the tests already on this PC, or ''."""
+    try:
+        with open(os.path.join(install_dir(), OWNER_FILE), encoding="utf-8") as f:
+            return f.readline().strip()
+    except OSError:
+        return ""
+
+
+def key_email_url(owner, public_key):
+    """A mailto: link: an email asking the owner to add this PC's key."""
+    from urllib.parse import quote
+    host = socket.gethostname()
+    subject = f"Please add the Zigbee tests' deploy key for {host}"
+    body = (f"Hi,\n\nPlease add this PC's key to {expected_repo()} (Settings > Deploy keys > Add deploy key), "
+            f"with the title {host} and \"Allow write access\" left unticked:\n\n{public_key}\n\nThanks")
+    return f"mailto:{owner.strip()}?subject={quote(subject, safe='')}&body={quote(body, safe='')}"
+
+
+def open_url(url):
+    """Opens a link (mailto: too) with this computer's own app; False if none would."""
+    try:
+        if windows():
+            os.startfile(url)
+            return True
+        opener = "open" if sys.platform == "darwin" else shutil.which("xdg-open")
+        return bool(opener) and subprocess.run([opener, url], capture_output=True, timeout=30).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
 def ensure_ssh_settings():
     """Adds this repo's entry to the SSH settings, and GitHub's host key to
     known_hosts, unless they're there already. Returns what it changed."""
@@ -685,7 +722,7 @@ class InstallerWindow:
         self.heading("Access to the repo",
                      f"The tests' repo, {expected_repo()}, is private (it's not the installer's repo). This PC "
                      "gets its own key, which can only read it: no GitHub account is needed. Send the key below "
-                     "to the repo's owner. They add it on GitHub (that repo > Settings > Deploy keys > Add deploy "
+                     "to the repo's owner (Email it to the owner... writes the email). They add it on GitHub (that repo > Settings > Deploy keys > Add deploy "
                      "key, with this PC's name as the title and \"Allow write access\" left unticked). Then press "
                      "Check access.")
         try:
@@ -708,7 +745,25 @@ class InstallerWindow:
             self.root.clipboard_append(public_key)
             self.access_status.configure(text="Copied. Paste it into an email or message to the repo's owner.",
                                          foreground="")
+        def email():
+            owner = known_owner_email() or getattr(self, "owner_email", "")
+            if not owner:
+                from tkinter import simpledialog
+                owner = (simpledialog.askstring(
+                    "The repo's owner", "The tests' repo owner's email address (ask the lab if you don't know it):",
+                    parent=self.root) or "").strip()
+                if not owner:
+                    return
+                self.owner_email = owner
+            if open_url(key_email_url(owner, public_key)):
+                self.access_status.configure(text=f"Your mail app has an email to {owner} with the key in it: press "
+                                                  "Send there. Once they've added it, press Check access.",
+                                             foreground="")
+            else:
+                self.access_status.configure(text=f"No mail app opened. Copy key, and send it to {owner} yourself.",
+                                             foreground="#9a6700")
         ttk.Button(row, text="Copy key", command=copy).pack(side="left")
+        ttk.Button(row, text="Email it to the owner...", command=email).pack(side="left", padx=(8, 0))
         check = ttk.Button(row, text="Check access", command=lambda: self._check_access(check))
         check.pack(side="left", padx=8)
         self.access_status = ttk.Label(self.body, text="", wraplength=560, justify="left")

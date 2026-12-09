@@ -44,6 +44,12 @@ if ((Test-Path -LiteralPath $installDir) -and -not ((Test-Path -LiteralPath (Joi
     $notTests = $installDir
     $installDir = $null  # never removed: it isn't the tests
 }
+# The tests' repo owner's address, from a file in the (private) tests' repo,
+# read before the folder goes: offered an email asking them to delete this
+# PC's key (tester, 2026-12-09). Asked for if it isn't there.
+$owner = ''
+if ($installDir -and (Test-Path -LiteralPath (Join-Path $installDir 'repo_owner_email.txt'))) {
+    $owner = ([string](Get-Content -LiteralPath (Join-Path $installDir 'repo_owner_email.txt') -TotalCount 1)).Trim() }
 $sshDir = if ($env:ZIGBEE_SSH_DIR) { $env:ZIGBEE_SSH_DIR } else { Join-Path $HOME '.ssh' }
 $desktop = if ($env:ZIGBEE_DESKTOP_DIR) { $env:ZIGBEE_DESKTOP_DIR } else {
     [Environment]::GetFolderPath('Desktop') }
@@ -175,5 +181,25 @@ if ($fingerprint) {
     Say "  $fingerprint"
     Say '(For the owner: platform_test_automation > Settings > Deploy keys, which shows the same SHA256'
     Say 'fingerprint.) Until it''s deleted the key can still read the repo, though it''s gone from this PC.'
+    $send = $true
+    if (-not $owner) {
+        $owner = (Read-Host 'The tests'' repo owner''s email address, to email them this line (Enter to skip)').Trim()
+        $send = [bool]$owner
+    } elseif ((Read-Host "Open an email to $owner with this line in it? [Y/n]") -match '^(n|no)$') {
+        $send = $false
+    }
+    if ($send) {
+        $subject = "Please delete the Zigbee tests' deploy key for $env:COMPUTERNAME"
+        $body = "Hi,`n`nI've uninstalled the Zigbee platform interop tests from $env:COMPUTERNAME. Please delete " +
+                "its deploy key from platform_test_automation (Settings > Deploy keys): the one with this " +
+                "fingerprint.`n`n$fingerprint`n`nThanks"
+        try {
+            Start-Process ("mailto:$owner" + '?subject=' + [uri]::EscapeDataString($subject) +
+                           '&body=' + [uri]::EscapeDataString($body)) -ErrorAction Stop
+            Say '  Your mail app has the email ready: press Send there.'
+        } catch {
+            Say "  No mail app opened: send the line above to $owner yourself."
+        }
+    }
 }
 Say 'Uninstall finished. To install again, double-click Install-Windows.cmd.'

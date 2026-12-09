@@ -34,7 +34,8 @@ DRY_RUN=0
 
 LOCATION_FILE="$HOME/.config/zigbee-tests/install_location"
 remembered=""
-[ -f "$LOCATION_FILE" ] && remembered=$(head -n 1 "$LOCATION_FILE" | tr -d '')
+[ -f "$LOCATION_FILE" ] && remembered=$(head -n 1 "$LOCATION_FILE" | tr -d '
+')
 INSTALL_DIR="${ZIGBEE_INSTALL_DIR:-${remembered:-$HOME/lab-tools/platform_test_automation}}"
 SSH_DIR="${ZIGBEE_SSH_DIR:-$HOME/.ssh}"
 KEY="$SSH_DIR/zigbee_tests_deploy"
@@ -61,6 +62,46 @@ ask() {
     case "$answer" in [Yy]|[Yy][Ee][Ss]) return 0 ;; *) return 1 ;; esac
 }
 has_alias() { [ -f "$SSH_CONFIG" ] && grep -Eq "^[[:space:]]*Host[[:space:]]+$ALIAS[[:space:]]*$" "$SSH_CONFIG"; }
+
+# The tests' repo owner's address, from a file in the (private) tests' repo,
+# read before the folder goes: the uninstaller offers to email them the key
+# to delete (tester, 2026-12-09). Asked for if it isn't there.
+OWNER_FILE="repo_owner_email.txt"
+urlencode() {
+    local s="$1" out="" c i
+    for ((i = 0; i < ${#s}; i++)); do
+        c=${s:i:1}
+        case "$c" in [a-zA-Z0-9.~_-]) out+="$c" ;; *) out+=$(printf '%%%02X' "'$c") ;; esac
+    done
+    printf '%s' "$out"
+}
+email_owner() {  # email_owner OPENER: a draft to the owner, asking them to delete this PC's key
+    [ -t 0 ] || return 0
+    local owner="$OWNER" answer host subject body
+    if [ -z "$owner" ]; then
+        read -rp "The tests' repo owner's email address, to email them this line (Enter to skip): " owner
+        owner="${owner%$'\r'}"
+        owner="${owner// /}"
+        [ -z "$owner" ] && return 0
+    else
+        read -rp "Open an email to $owner with this line in it? [Y/n]: " answer
+        case "${answer%$'\r'}" in [Nn]|[Nn][Oo]) return 0 ;; esac
+    fi
+    host=$(hostname -s 2>/dev/null || hostname)
+    subject="Please delete the Zigbee tests' deploy key for $host"
+    body="Hi,
+
+I've uninstalled the Zigbee platform interop tests from $host. Please delete its deploy key from platform_test_automation (Settings > Deploy keys): the one with this fingerprint.
+
+$fingerprint
+
+Thanks"
+    if "$1" "mailto:$owner?subject=$(urlencode "$subject")&body=$(urlencode "$body")" >/dev/null 2>&1; then
+        say "  Your mail app has the email ready: press Send there."
+    else
+        say "  No mail app opened: send the line above to $owner yourself."
+    fi
+}
 installed() { have dpkg-query && dpkg-query -W -f='${Status}' "$1" 2>/dev/null | grep -q "install ok installed"; }
 
 say "Zigbee platform interop tests - uninstall"
@@ -73,6 +114,9 @@ if [ -e "$INSTALL_DIR" ] && ! is_tests_dir "$INSTALL_DIR"; then
     say "  (not $INSTALL_DIR: it doesn't look like the tests, so it stays)"
     INSTALL_DIR=""
 fi
+OWNER=""
+[ -n "$INSTALL_DIR" ] && [ -f "$INSTALL_DIR/$OWNER_FILE" ] &&
+    OWNER=$(head -n 1 "$INSTALL_DIR/$OWNER_FILE" | tr -d '\r[:space:]')
 for item in "$INSTALL_DIR" "$KEY" "$KEY.pub" "$SHORTCUT" "$EXTCAP" "$LOCATION_FILE"; do
     if [ -e "$item" ]; then say "  $item"; found=1; fi
 done
@@ -164,6 +208,7 @@ if [ -n "$fingerprint" ]; then
     say "  $fingerprint"
     say "(For the owner: platform_test_automation > Settings > Deploy keys, which shows the same SHA256"
     say "fingerprint.) Until it's deleted the key can still read the repo, though it's gone from this PC."
+    email_owner xdg-open
 fi
 say "You stay in the dialout group (serial ports); other tools may need it."
 say "Uninstall finished. To install again, run Install-Linux.sh."
