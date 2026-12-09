@@ -689,6 +689,7 @@ class InstallerWindow:
                      "key, with this PC's name as the title and \"Allow write access\" left unticked). Then press "
                      "Check access.")
         try:
+            had_key = os.path.exists(key_path())
             public_key = ensure_key()
             ensure_ssh_settings()
         except Exception as e:
@@ -719,17 +720,33 @@ class InstallerWindow:
         elif preview():
             self.access_status.configure(text="(Preview: Next works without access.)", foreground="gray")
             self.next_button.configure(state="normal")
+            return
+        # A key made before (e.g. installing again without uninstalling)
+        # may be on GitHub already: check now, so there's nothing to send
+        # (tester, 2026-12-09). A key just made can't be, so it isn't checked.
+        if had_key:
+            self._check_access(check, auto=True)
 
-    def _check_access(self, button):
+    def _check_access(self, button, auto=False):
+        """Checks the key reads the repo. `auto` (the page's own check when
+        it opens): a key that isn't on GitHub yet, or no network, isn't
+        reported, as the page's instructions already say what to do; a key
+        on the wrong repo, or a wrong host key, still is."""
         button.configure(state="disabled")
-        self.access_status.configure(text="Checking...", foreground="")
+        before = (self.access_status.cget("text"), self.access_status.cget("foreground"))
+        self.access_status.configure(text="Checking whether GitHub already knows this PC's key..." if auto
+                                     else "Checking...", foreground="")
 
         def done(ok, result):
+            if not button.winfo_exists():
+                return  # the page was left while checking
             button.configure(state="normal")
-            if not ok:
-                self.access_status.configure(text=f"Couldn't check: {result}", foreground="#cf222e")
+            good, message = result if ok else (False, f"Couldn't check: {result}")
+            if auto and not good and not ("added to the" in message or "host key" in message):
+                self.access_status.configure(text=before[0], foreground=before[1])
                 return
-            good, message = result
+            if auto and good:
+                message = "This PC's key is already on GitHub: access works. Press Next."
             self.access_status.configure(text=message, foreground="#1a7f37" if good else "#cf222e")
             if good:
                 self.complete()

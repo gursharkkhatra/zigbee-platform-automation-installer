@@ -70,6 +70,8 @@ Have the **sniffer** (the nRF52840 USB dongle) plugged in before you start.
 3. **Follow the installer window.** Its steps:
    - **Access:** it shows this PC's access key. Copy it and send it to the
      tests' repository owner. Once they've added it, press **Check access**.
+     If the key is already on GitHub (installing again without uninstalling
+     first), the page finds that by itself: just press **Next**.
    - **Download:** it downloads the tests and what they need, into a folder
      it suggests (`lab-tools/platform_test_automation` in your home folder)
      or one you pick.
