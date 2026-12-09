@@ -65,8 +65,10 @@ Have the **sniffer** (the nRF52840 USB dongle) plugged in before you start.
    `bash Install-Linux.sh`, then press Enter. Always run it in a terminal
    window: its messages and questions appear there.
 
-   It installs whatever is missing (Python, Git, Wireshark), then opens the
-   installer window.
+   It installs whatever is missing (Python, Git, Wireshark). If there's no
+   Excel or LibreOffice, it asks whether to install LibreOffice (free), to
+   edit the lab inventory with; say No if you'll use Excel. Then it opens
+   the installer window.
 3. **Follow the installer window.** Its steps:
    - **Access:** it shows this PC's access key. Copy it and send it to the
      tests' repository owner. Once they've added it, press **Check access**.
@@ -151,7 +153,7 @@ prompts as installing; on Linux, in a terminal: `bash Uninstall-Linux.sh`).
 It lists what it will remove and asks first. Your own lab inventory is
 kept, and so are your test results unless you say otherwise (both are moved
 to your home folder), and it asks separately about each shared tool
-(Python, Git, Wireshark), defaulting to no. Afterwards, ask the tests'
+(Python, Git, Wireshark, LibreOffice), defaulting to no. Afterwards, ask the tests'
 repository owner to delete this PC's access key; the uninstaller shows
 which one.
 

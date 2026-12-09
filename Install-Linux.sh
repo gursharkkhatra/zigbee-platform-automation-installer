@@ -3,7 +3,8 @@
 # Raspberry Pi OS. Double-click it in the file manager and choose "Execute"
 # (or "Run in Terminal"). Installs what's missing with apt -- asking for
 # the password through the desktop's own dialog -- adds you to the serial
-# ports' group, then opens the installer window (installer_window.py,
+# ports' group, offers LibreOffice Calc (for the lab inventory) if there's
+# no spreadsheet app, then opens the installer window (installer_window.py,
 # next to this file).
 #
 #   --check-only   report what's found and what would be installed;
@@ -35,6 +36,8 @@ find_python() {
 }
 
 have() { command -v "$1" >/dev/null 2>&1; }
+# An app that opens and saves .xlsx, for editing the lab inventory.
+have_xlsx_app() { have localc || have libreoffice || have soffice; }
 
 as_admin() {
     # root needs nothing; on a desktop, pkexec shows the password dialog;
@@ -66,11 +69,13 @@ if getent group dialout >/dev/null 2>&1 && ! id -nG "$(id -un)" | tr ' ' '\n' | 
     in_dialout=0
 fi
 say "Serial ports (dialout): $([ $in_dialout = 1 ] && echo 'allowed' || echo 'not yet allowed')"
+say "Spreadsheet (.xlsx)  : $(have_xlsx_app && echo 'LibreOffice' || echo 'missing (optional: LibreOffice Calc is offered)')"
 say ""
 
 if [ $CHECK_ONLY = 1 ]; then
     say "Would install :${missing:- nothing}"
     [ $in_dialout = 0 ] && say "Would add $(id -un) to the dialout group"
+    have_xlsx_app || say "Would offer   : LibreOffice Calc (on a desktop, if you agree)"
     say "Would open    : $(pwd)/installer_window.py"
     exit 0
 fi
@@ -111,6 +116,31 @@ if [ -z "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
     say "Follow \"A Raspberry Pi with no screen\" in this installer's README.md (next to this"
     say "script, or on its GitHub page), from its step 2."
     finish 0
+fi
+
+if ! have_xlsx_app && have apt-get; then
+    # Optional: only for editing the lab inventory by hand (2026-12-09).
+    # Asked in a terminal only: never a large install nobody agreed to.
+    say ""
+    say "There's no LibreOffice here, to edit the lab inventory (an .xlsx file) with."
+    say "(The tests themselves don't need one.)"
+    answer=n
+    if [ -t 0 ]; then
+        read -rp "Install LibreOffice Calc (free, a few hundred MB)? [Y/n]: " answer
+        answer="${answer:-y}"
+    else
+        say "(Not asked: this isn't running in a terminal. Run it again in one to be asked.)"
+    fi
+    case "$answer" in
+        [Yy]|[Yy][Ee][Ss])
+            say "Installing LibreOffice Calc (enter your password if asked)..."
+            if as_admin apt-get install -y -q libreoffice-calc; then
+                say "  LibreOffice Calc installed."
+            else
+                say "  LibreOffice Calc wasn't installed (see above). Carrying on."
+            fi ;;
+        *) [ -t 0 ] && say "  Skipped. Install LibreOffice later to edit the inventory by hand." ;;
+    esac
 fi
 
 say "Opening the installer window..."

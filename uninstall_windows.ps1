@@ -7,7 +7,7 @@
 # password), this PC's deploy key, its entry in .ssh\config, the
 # "Zigbee Tests" desktop shortcut and the sniffer plugin copied into
 # Wireshark. Then it asks about each shared tool the installer may have
-# added with winget (Python, Git, Wireshark): other programs can use
+# added with winget (Python, Git, Wireshark, LibreOffice): other programs can use
 # those, so the answer defaults to no.
 #
 # Kept, moved to your home folder: your own lab inventory
@@ -82,7 +82,8 @@ if ((Test-Path -LiteralPath "$key.pub") -and $keygen) { $fingerprint = (& $keyge
 
 # The shared tools Install-Windows.cmd installs with winget, if winget lists them.
 $tools = [ordered]@{ 'Python.Python.3.14' = 'Python 3.14'; 'Python.Python.3.13' = 'Python 3.13';
-                     'Git.Git' = 'Git'; 'WiresharkFoundation.Wireshark' = 'Wireshark' }
+                     'Git.Git' = 'Git'; 'WiresharkFoundation.Wireshark' = 'Wireshark';
+                     'TheDocumentFoundation.LibreOffice' = 'LibreOffice' }
 $installedTools = [ordered]@{}
 if (Get-Command winget -ErrorAction SilentlyContinue) {
     foreach ($id in $tools.Keys) {

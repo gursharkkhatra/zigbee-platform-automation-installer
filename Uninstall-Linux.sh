@@ -9,7 +9,7 @@
 # password), this PC's deploy key, its entry in ~/.ssh/config, the desktop
 # shortcut and the sniffer plugin copied into Wireshark. Then it asks about
 # the apt packages the installer may have added that the system itself
-# doesn't need (tshark, python3-tk, python3-venv); the answer defaults to
+# doesn't need (tshark, python3-tk, python3-venv, libreoffice-calc); the answer defaults to
 # no. python3, git and ssh are never removed: Linux itself uses them.
 #
 # Kept, moved to your home folder: your own lab inventory
@@ -42,7 +42,7 @@ SSH_CONFIG="$SSH_DIR/config"
 ALIAS="github-zigbee-tests"
 SHORTCUT="$HOME/Desktop/zigbee-tests.desktop"
 EXTCAP="$HOME/.local/lib/wireshark/extcap/nrf802154_sniffer.py"
-OPTIONAL_PACKAGES="tshark python3-tk python3-venv"
+OPTIONAL_PACKAGES="tshark python3-tk python3-venv libreoffice-calc"
 
 have() { command -v "$1" >/dev/null 2>&1; }
 as_admin() {

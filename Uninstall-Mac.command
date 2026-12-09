@@ -9,7 +9,7 @@
 # password), this Mac's deploy key, its entry in ~/.ssh/config, the
 # "Zigbee Tests" desktop shortcut and the sniffer plugin copied into
 # Wireshark. Then it asks about each shared tool the installer may have
-# added (python.org's Python, Apple's developer tools, Wireshark): other
+# added (python.org's Python, Apple's developer tools, Wireshark, LibreOffice): other
 # programs can use those, so the answer defaults to no.
 #
 # Kept, moved to your home folder: your own lab inventory
@@ -111,6 +111,8 @@ xcode-select -p >/dev/null 2>&1 && [ -d /Library/Developer/CommandLineTools ] &&
   Apple's developer tools (Git)"
 [ -d /Applications/Wireshark.app ] && tools="$tools
   Wireshark"
+[ -d /Applications/LibreOffice.app ] && tools="$tools
+  LibreOffice"
 if [ -n "$tools" ]; then
     say ""
     say "Shared tools found (each asked about separately; other programs may use them):$tools"
@@ -195,13 +197,17 @@ if [ -d /Applications/Wireshark.app ] && ask "Also remove Wireshark?"; then
     rm -rf /Applications/Wireshark.app 2>/dev/null ||
         echo 'rm -rf /Applications/Wireshark.app' >> "$admin_script"
 fi
+if [ -d /Applications/LibreOffice.app ] && ask "Also remove LibreOffice?"; then
+    rm -rf /Applications/LibreOffice.app 2>/dev/null ||
+        echo 'rm -rf /Applications/LibreOffice.app' >> "$admin_script"
+fi
 cat >> "$admin_script" <<'EOF'
 # The framework folder, once no version is left in it.
 [ -d /Library/Frameworks/Python.framework/Versions ] &&
     [ -z "$(ls -A /Library/Frameworks/Python.framework/Versions 2>/dev/null)" ] &&
     rm -rf /Library/Frameworks/Python.framework
 EOF
-if grep -q 'rm -rf "/Library/Frameworks\|CommandLineTools\|Wireshark.app' "$admin_script"; then
+if grep -q 'rm -rf "/Library/Frameworks\|CommandLineTools\|Wireshark.app\|LibreOffice.app' "$admin_script"; then
     say "Removing the chosen tools (approve with your Mac password)..."
     if as_admin "$admin_script"; then say "  Done."; else say "  Problem: they couldn't all be removed."; fi
 fi

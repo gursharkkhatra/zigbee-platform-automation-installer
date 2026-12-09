@@ -2,8 +2,9 @@
 # Stage 1 of the Zigbee platform interop tests' installer: macOS.
 # Double-click it in Finder (it opens in Terminal; the first time, macOS may
 # ask you to right-click it and choose Open). Installs what's missing --
-# python.org's Python, Apple's developer tools (for Git), Wireshark -- using
-# the Mac's own dialogs for approval, then opens the installer window
+# python.org's Python, Apple's developer tools (for Git), Wireshark, and
+# (if you agree, when there's no Excel) LibreOffice for the lab inventory --
+# using the Mac's own dialogs for approval, then opens the installer window
 # (installer_window.py, next to this file).
 #
 #   --check-only   report what's found and what would be installed;
@@ -50,6 +51,10 @@ WIRESHARK_PAGE="https://www.wireshark.org/download.html"
 # One universal disk image for Intel and Apple Silicon since Wireshark 4.6 (the
 # separate "Latest Arm 64"/"Latest Intel 64" images it replaced are gone: 404).
 WIRESHARK_DMG_URL="https://www.wireshark.org/download/osx/Wireshark%20Latest.dmg"
+# LibreOffice has no lasting "latest" link: the newest version is read from
+# this folder's listing (it holds the two current releases).
+LIBREOFFICE_STABLE_URL="https://download.documentfoundation.org/libreoffice/stable/"
+LIBREOFFICE_PAGE="https://www.libreoffice.org/download/download-libreoffice/"
 
 find_python() {
     # The newest Python 3.10+ with a working Tk (Apple's own python3 is too old).
@@ -72,6 +77,21 @@ as_admin() {
 
 have_dev_tools() { xcode-select -p >/dev/null 2>&1; }
 have_wireshark() { [ -d /Applications/Wireshark.app ] || command -v tshark >/dev/null 2>&1; }
+# An app that opens and saves .xlsx, for editing the lab inventory. Numbers
+# doesn't count: its Save writes a separate .numbers file (2026-12-09).
+xlsx_app() {
+    for a in "Microsoft Excel" LibreOffice; do
+        for d in /Applications "$HOME/Applications"; do
+            [ -d "$d/$a.app" ] && { echo "$a"; return 0; }
+        done
+    done
+    return 1
+}
+ask_yes() {  # [Y/n]: Enter means yes
+    local answer
+    read -rp "$1 [Y/n]: " answer
+    case "$answer" in [Nn]|[Nn][Oo]) return 1 ;; *) return 0 ;; esac
+}
 
 say "Zigbee platform interop tests - installer"
 say "========================================="
@@ -80,6 +100,7 @@ PYTHON=$(find_python)
 say "Python 3.10+ with Tk          : ${PYTHON:-missing}"
 say "Developer tools (Git)         : $(have_dev_tools && echo found || echo missing)"
 say "Wireshark                     : $(have_wireshark && echo found || echo missing)"
+say "Spreadsheet app (.xlsx)       : $(xlsx_app || echo 'missing (optional: LibreOffice is offered)')"
 say ""
 
 if [ $CHECK_ONLY = 1 ]; then
@@ -87,6 +108,7 @@ if [ $CHECK_ONLY = 1 ]; then
     [ -z "$PYTHON" ] && todo="$todo Python"
     have_dev_tools || todo="$todo developer-tools(Git)"
     have_wireshark || todo="$todo Wireshark"
+    xlsx_app >/dev/null || todo="$todo LibreOffice(if-you-agree)"
     say "Would install :${todo:- nothing}"
     say "Would open    : $(pwd)/installer_window.py"
     exit 0
@@ -138,6 +160,36 @@ if ! have_wireshark; then
     fi
     hdiutil detach -quiet "$mount" 2>/dev/null
     rm -f /tmp/zigbee-wireshark.dmg
+fi
+
+if ! xlsx_app >/dev/null; then
+    say ""
+    say "There's no Excel or LibreOffice on this Mac, to edit the lab inventory (an .xlsx file) with."
+    say "(The tests themselves don't need one. Numbers isn't enough: it saves a separate .numbers file.)"
+    if ask_yes "Install LibreOffice (free, about 300 MB)?"; then
+        say "Installing LibreOffice..."
+        case "$(uname -m)" in arm64) lo_arch=aarch64 lo_name=aarch64 ;; *) lo_arch=x86_64 lo_name=x86-64 ;; esac
+        lo_version=$(curl -fsL "$LIBREOFFICE_STABLE_URL" | grep -oE 'href="[0-9]+\.[0-9]+\.[0-9]+/"' |
+                     grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1)
+        lo_url="${LIBREOFFICE_STABLE_URL}${lo_version}/mac/${lo_arch}/LibreOffice_${lo_version}_MacOS_${lo_name}.dmg"
+        mount=/tmp/zigbee-libreoffice
+        if [ -n "$lo_version" ] &&
+            curl -fL --progress-bar -o /tmp/zigbee-libreoffice.dmg "$lo_url" &&
+            yes | hdiutil attach -nobrowse -noautoopen -quiet -mountpoint "$mount" /tmp/zigbee-libreoffice.dmg >/dev/null &&
+            [ -d "$mount/LibreOffice.app" ] &&
+            { cp -R "$mount/LibreOffice.app" /Applications/LibreOffice.app 2>/dev/null ||
+              as_admin "cp -R '$mount/LibreOffice.app' /Applications/LibreOffice.app"; }; then
+            say "  LibreOffice $lo_version installed."
+        else
+            say "  LibreOffice couldn't be installed automatically: its download page is opening. Install it"
+            say "  (drag it to Applications) when you like. Carrying on meanwhile."
+            open "$LIBREOFFICE_PAGE"
+        fi
+        hdiutil detach -quiet "$mount" 2>/dev/null
+        rm -f /tmp/zigbee-libreoffice.dmg
+    else
+        say "  Skipped. Install Excel or LibreOffice later to edit the inventory by hand."
+    fi
 fi
 
 say "Opening the installer window..."

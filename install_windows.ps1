@@ -1,7 +1,8 @@
 # Stage 1 of the Zigbee platform interop tests' installer (Windows).
 # Started by Install-Windows.cmd (double-click). Makes sure Python (3.10 or newer,
 # with Tk), Git and Wireshark are installed -- with winget, Windows' own
-# installer, asking for approval where Windows needs it -- then opens the
+# installer, asking for approval where Windows needs it -- and, if you agree
+# when there's no Excel, LibreOffice for the lab inventory; then opens the
 # installer window (installer_window.py, next to this file) and closes.
 #
 #   -CheckOnly   report what's found and what would be installed; change
@@ -47,6 +48,17 @@ function Find-Wireshark {
     return [bool](Get-Command tshark -ErrorAction SilentlyContinue)
 }
 
+function Find-XlsxApp {
+    # An app that opens and saves .xlsx, for editing the lab inventory.
+    foreach ($hive in 'HKLM:', 'HKCU:') {
+        if (Test-Path "$hive\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\excel.exe") { return 'Excel' }
+    }
+    foreach ($root in @($env:ProgramFiles, ${env:ProgramFiles(x86)})) {
+        if ($root -and (Test-Path (Join-Path $root 'LibreOffice\program\soffice.exe'))) { return 'LibreOffice' }
+    }
+    return $null
+}
+
 function Install-Package([string]$name, [string[]]$ids, [string[]]$extra) {
     if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
         throw "winget (Windows' App Installer) isn't available, so $name can't be installed automatically. " +
@@ -69,9 +81,11 @@ Say ''
 $python = Find-Python
 $git = Find-Git
 $wireshark = Find-Wireshark
+$xlsxApp = Find-XlsxApp
 Say ("Python 3.10+ with Tk : " + $(if ($python) { $python } else { 'missing' }))
 Say ("Git                  : " + $(if ($git) { 'found' } else { 'missing' }))
 Say ("Wireshark            : " + $(if ($wireshark) { 'found' } else { 'missing' }))
+Say ("Spreadsheet (.xlsx)  : " + $(if ($xlsxApp) { $xlsxApp } else { 'missing (optional: LibreOffice is offered)' }))
 Say ''
 
 if ($CheckOnly) {
@@ -79,6 +93,7 @@ if ($CheckOnly) {
     if (-not $python) { $todo += 'Python' }
     if (-not $git) { $todo += 'Git' }
     if (-not $wireshark) { $todo += 'Wireshark' }
+    if (-not $xlsxApp) { $todo += 'LibreOffice (if you agree)' }
     Say ("Would install: " + $(if ($todo) { $todo -join ', ' } else { 'nothing' }))
     Say ("Would open   : " + (Join-Path $PSScriptRoot 'installer_window.py'))
     exit 0
@@ -96,6 +111,19 @@ try {
         # Its live-capture driver (Npcap) isn't needed: the tests read the
         # sniffer through its serial port.
         Install-Package 'Wireshark' @('WiresharkFoundation.Wireshark') @()
+    }
+    if (-not $xlsxApp) {
+        # Optional: only for editing the lab inventory by hand (2026-12-09).
+        Say ''
+        Say 'There''s no Excel or LibreOffice on this PC, to edit the lab inventory (an .xlsx file) with.'
+        Say '(The tests themselves don''t need one.)'
+        $answer = Read-Host 'Install LibreOffice (free, about 350 MB)? [Y/n]'
+        if ($answer -notmatch '^(n|no)$') {
+            try { Install-Package 'LibreOffice' @('TheDocumentFoundation.LibreOffice') @() }
+            catch { Say "  LibreOffice wasn't installed: $($_.Exception.Message) Carrying on." }
+        } else {
+            Say '  Skipped. Install Excel or LibreOffice later to edit the inventory by hand.'
+        }
     }
     $window = Join-Path $PSScriptRoot 'installer_window.py'
     $pythonw = Join-Path (Split-Path $python) 'pythonw.exe'
