@@ -225,7 +225,7 @@ admin_script=$(mktemp /tmp/zigbee-uninstall.XXXXXX)
 : > "$admin_script"
 for p in $pythons; do
     v=$(basename "$p")
-    if ask "Also remove python.org's Python $v?"; then
+    if ask "Remove python.org's Python $v?"; then
         cat >> "$admin_script" <<EOF
 rm -rf "/Library/Frameworks/Python.framework/Versions/$v" "/Applications/Python $v"
 for f in /usr/local/bin/*; do
@@ -238,17 +238,17 @@ EOF
     fi
 done
 if [ -d /Library/Developer/CommandLineTools ] &&
-    ask "Also remove Apple's developer tools (Git; Homebrew and other tools need them too)?"; then
+    ask "Remove Apple's developer tools (Git; Homebrew and other tools need them too)?"; then
     cat >> "$admin_script" <<'EOF'
 rm -rf /Library/Developer/CommandLineTools
 xcode-select --reset 2>/dev/null
 EOF
 fi
-if [ -d /Applications/Wireshark.app ] && ask "Also remove Wireshark?"; then
+if [ -d /Applications/Wireshark.app ] && ask "Remove Wireshark?"; then
     rm -rf /Applications/Wireshark.app 2>/dev/null ||
         echo 'rm -rf /Applications/Wireshark.app' >> "$admin_script"
 fi
-if [ -d /Applications/LibreOffice.app ] && ask "Also remove LibreOffice?"; then
+if [ -d /Applications/LibreOffice.app ] && ask "Remove LibreOffice?"; then
     rm -rf /Applications/LibreOffice.app 2>/dev/null ||
         echo 'rm -rf /Applications/LibreOffice.app' >> "$admin_script"
 fi

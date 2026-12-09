@@ -166,7 +166,7 @@ if ($found) {
 }
 
 foreach ($id in $installedTools.Keys) {
-    if (Ask "Also remove $($installedTools[$id])?") {
+    if (Ask "Remove $($installedTools[$id])?") {
         & winget uninstall --id $id -e --silent --accept-source-agreements
         if ($LASTEXITCODE -eq 0) { Say '  Done.' } else { Say "  Problem: winget couldn't remove it (exit $LASTEXITCODE)." }
     }

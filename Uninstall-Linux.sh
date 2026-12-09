@@ -191,7 +191,7 @@ fi
 
 remove=""
 for pkg in $present; do
-    ask "Also remove $pkg?" && remove="$remove $pkg"
+    ask "Remove $pkg?" && remove="$remove $pkg"
 done
 if [ -n "$remove" ]; then
     say "Removing:$remove (enter your password if asked)..."
