@@ -523,6 +523,14 @@ def desktop_dir():
     return os.path.join(os.path.expanduser("~"), "Desktop")
 
 
+def mac_launcher_text(repo, python):
+    """The desktop "Zigbee Tests.command" on a Mac. test_setup_gui.py writes
+    the same text over an older launcher (refresh_mac_launcher), so keep the
+    two in step."""
+    return (f"#!/bin/bash\ncd \"{repo}\" && exec /bin/bash ./run_in_terminal.sh --no-wait "
+            f"\"{python}\" test_setup_gui.py\n")
+
+
 def shortcut_plan():
     """(file to create, how) for the "Zigbee Tests" desktop shortcut on this OS."""
     repo, gui = install_dir(), os.path.join(install_dir(), "test_setup_gui.py")
@@ -530,8 +538,10 @@ def shortcut_plan():
         return os.path.join(desktop_dir(), "Zigbee Tests.lnk"), {"target": venv_python(gui=True), "args": gui,
                                                                  "cwd": repo}
     if sys.platform == "darwin":
+        # Through run_in_terminal.sh, which closes this Terminal window once
+        # the setup window is closed (it stayed at "[Process completed]").
         return os.path.join(desktop_dir(), "Zigbee Tests.command"), {
-            "text": f"#!/bin/bash\ncd \"{repo}\" && exec \"{venv_python()}\" test_setup_gui.py\n"}
+            "text": mac_launcher_text(repo, venv_python())}
     return os.path.join(desktop_dir(), "zigbee-tests.desktop"), {
         "text": ("[Desktop Entry]\nType=Application\nName=Zigbee Tests\nComment=Zigbee platform interop tests\n"
                  f"Exec=\"{venv_python()}\" \"{gui}\"\nPath={repo}\nTerminal=false\n")}
