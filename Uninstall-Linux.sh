@@ -157,10 +157,13 @@ fi
 
 say ""
 if [ -n "$fingerprint" ]; then
-    say "Last step, on GitHub: the tests' repo (platform_test_automation) > Settings > Deploy keys."
-    say "Delete this PC's key (its title is what was typed when it was added):"
+    # Only the repo's owner can delete a deploy key (tester, 2026-12-09):
+    # whoever uninstalls sends them this line to find it by.
+    say "Last step: ask the tests' repo owner to delete this PC's access key from GitHub (only they"
+    say "can). Send them this line, which identifies it:"
     say "  $fingerprint"
-    say "Until then the key can still read the repo, though it no longer exists on this PC."
+    say "(For the owner: platform_test_automation > Settings > Deploy keys, which shows the same SHA256"
+    say "fingerprint.) Until it's deleted the key can still read the repo, though it's gone from this PC."
 fi
 say "You stay in the dialout group (serial ports); other tools may need it."
 say "Uninstall finished. To install again, run Install-Linux.sh."

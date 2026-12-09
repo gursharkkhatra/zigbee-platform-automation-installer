@@ -279,8 +279,8 @@ def access_message(output, returncode, expected=None):
         name = greeted.group(1) if greeted else ""
         if "/" in name and name.lower() != expected.lower():
             return False, (f"GitHub knows this PC's key, but it was added to the {name} repo, not to "
-                           f"{expected}. On GitHub, delete it from {name} (Settings > Deploy keys), add it to "
-                           f"{expected} the same way, then press Check access again.")
+                           f"{expected}. Ask the repo's owner to delete it from {name} (Settings > Deploy keys) "
+                           f"and add it to {expected} the same way, then press Check access again.")
         return True, "Access works: this PC can download the repo."
     if "Permission denied" in output:
         return False, ("GitHub doesn't recognise this PC's key yet. Check the repo's owner has added it "
