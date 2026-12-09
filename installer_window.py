@@ -244,13 +244,25 @@ def known_owner_email():
         return ""
 
 
-def key_email_url(owner, public_key):
-    """A mailto: link: an email asking the owner to add this PC's key."""
-    from urllib.parse import quote
+def key_email(public_key):
+    """(subject, body): an email asking the owner to add this PC's key."""
     host = socket.gethostname()
     subject = f"Please add the Zigbee tests' deploy key for {host}"
     body = (f"Hi,\n\nPlease add this PC's key to {expected_repo()} (Settings > Deploy keys > Add deploy key), "
             f"with the title {host} and \"Allow write access\" left unticked:\n\n{public_key}\n\nThanks")
+    return subject, body
+
+
+def key_email_text(owner, public_key):
+    """The whole email as text, to copy into any mail app or message."""
+    subject, body = key_email(public_key)
+    return f"To: {owner.strip() or '(the tests repo owner)'}\nSubject: {subject}\n\n{body}\n"
+
+
+def key_email_url(owner, public_key):
+    """A mailto: link: the same email, opened in this computer's mail app."""
+    from urllib.parse import quote
+    subject, body = key_email(public_key)
     return f"mailto:{owner.strip()}?subject={quote(subject, safe='')}&body={quote(body, safe='')}"
 
 
@@ -759,19 +771,13 @@ class InstallerWindow:
             owner = known_owner_email() or getattr(self, "owner_email", "")
             if not owner:
                 from tkinter import simpledialog
-                owner = (simpledialog.askstring(
-                    "The repo's owner", "The tests' repo owner's email address (ask the lab if you don't know it):",
-                    parent=self.root) or "").strip()
-                if not owner:
+                owner = simpledialog.askstring(
+                    "The repo's owner", "The tests' repo owner's email address (ask the lab if you don't know it; "
+                    "leave it blank to fill it in yourself):", parent=self.root)
+                if owner is None:  # Cancel
                     return
-                self.owner_email = owner
-            if open_url(key_email_url(owner, public_key)):
-                self.access_status.configure(text=f"Your mail app has an email to {owner} with the key in it: press "
-                                                  "Send there. Once they've added it, press Check access.",
-                                             foreground="")
-            else:
-                self.access_status.configure(text=f"No mail app opened. Copy key, and send it to {owner} yourself.",
-                                             foreground="#9a6700")
+                owner = self.owner_email = owner.strip()
+            self._show_key_email(owner, public_key)
         ttk.Button(row, text="Copy key", command=copy).pack(side="left")
         ttk.Button(row, text="Email it to the owner...", command=email).pack(side="left", padx=(8, 0))
         check = ttk.Button(row, text="Check access", command=lambda: self._check_access(check))
@@ -791,6 +797,45 @@ class InstallerWindow:
         # (tester, 2026-12-09). A key just made can't be, so it isn't checked.
         if had_key:
             self._check_access(check, auto=True)
+
+    def _show_key_email(self, owner, public_key):
+        """The email to the owner, shown to copy into any mail app or
+        message (tester, 2026-12-09: not everyone wants their mail app
+        opened), or opened in this computer's mail app."""
+        import tkinter as tk
+        from tkinter import ttk
+        text = key_email_text(owner, public_key)
+        win = tk.Toplevel(self.root)
+        win.title("Email to the repo's owner")
+        win.transient(self.root)
+        ttk.Label(win, text="Copy this into an email or message to the tests' repo owner, or open it in your "
+                            "mail app. Once they've added the key, press Check access.",
+                  wraplength=560, justify="left").pack(anchor="w", padx=12, pady=(12, 6))
+        box = tk.Text(win, width=80, height=14, wrap="word")
+        box.insert("1.0", text)
+        box.configure(state="disabled")
+        box.pack(fill="both", expand=True, padx=12)
+        note = ttk.Label(win, text="", wraplength=560, justify="left")
+        buttons = ttk.Frame(win)
+        buttons.pack(anchor="w", padx=12, pady=8)
+        note.pack(anchor="w", padx=12, pady=(0, 12))
+
+        def copy():
+            win.clipboard_clear()
+            win.clipboard_append(text)
+            note.configure(text="Copied: paste it into an email or message.", foreground="")
+
+        def mail_app():
+            if open_url(key_email_url(owner, public_key)):
+                note.configure(text="Your mail app has the email: press Send there.", foreground="")
+            else:
+                note.configure(text="No mail app opened: press Copy email and paste it into one.",
+                               foreground="#9a6700")
+
+        ttk.Button(buttons, text="Copy email", command=copy).pack(side="left")
+        ttk.Button(buttons, text="Open in my mail app", command=mail_app).pack(side="left", padx=8)
+        ttk.Button(buttons, text="Close", command=win.destroy).pack(side="left")
+        return win
 
     def _check_access(self, button, auto=False):
         """Checks the key reads the repo. `auto` (the page's own check when

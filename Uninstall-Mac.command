@@ -99,17 +99,18 @@ urlencode() {
     done
     printf '%s' "$out"
 }
-email_owner() {  # email_owner OPENER: a draft to the owner, asking them to delete this PC's key
+email_owner() {  # email_owner OPENER: the email to the owner, asking them to delete this PC's key
+    # Opened in the mail app, or shown here to copy into any mail app or
+    # message (tester, 2026-12-09: not everyone wants their mail app opened).
     [ -t 0 ] || return 0
     local owner="$OWNER" answer host subject body
+    read -rp "Email the owner this line? [M] open it in your mail app, [S] show it here to copy, [N] skip (M/s/n): " answer
+    answer="${answer%$'\r'}"
+    case "$answer" in [Nn]|[Nn][Oo]) return 0 ;; esac
     if [ -z "$owner" ]; then
-        read -rp "The tests' repo owner's email address, to email them this line (Enter to skip): " owner
+        read -rp "The tests' repo owner's email address (Enter to leave it out): " owner
         owner="${owner%$'\r'}"
         owner="${owner// /}"
-        [ -z "$owner" ] && return 0
-    else
-        read -rp "Open an email to $owner with this line in it? [Y/n]: " answer
-        case "${answer%$'\r'}" in [Nn]|[Nn][Oo]) return 0 ;; esac
     fi
     host=$(hostname -s 2>/dev/null || hostname)
     subject="Please delete the Zigbee tests' deploy key for $host"
@@ -120,11 +121,22 @@ I've uninstalled the Zigbee platform interop tests from $host. Please delete its
 $fingerprint
 
 Thanks"
-    if "$1" "mailto:$owner?subject=$(urlencode "$subject")&body=$(urlencode "$body")" >/dev/null 2>&1; then
-        say "  Your mail app has the email ready: press Send there."
-    else
-        say "  No mail app opened: send the line above to $owner yourself."
-    fi
+    case "$answer" in
+        [Ss]*) ;;
+        *)
+            if "$1" "mailto:$owner?subject=$(urlencode "$subject")&body=$(urlencode "$body")" >/dev/null 2>&1; then
+                say "  Your mail app has the email ready: press Send there."
+                return 0
+            fi
+            say "  No mail app opened. Here's the email to copy:" ;;
+    esac
+    say ""
+    say "  ---- copy from here ----"
+    say "To: ${owner:-(the repo owner)}"
+    say "Subject: $subject"
+    say ""
+    say "$body"
+    say "  ---- to here ----"
 }
 
 say "Zigbee platform interop tests - uninstall"

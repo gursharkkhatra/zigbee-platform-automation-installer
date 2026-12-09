@@ -181,24 +181,37 @@ if ($fingerprint) {
     Say "  $fingerprint"
     Say '(For the owner: platform_test_automation > Settings > Deploy keys, which shows the same SHA256'
     Say 'fingerprint.) Until it''s deleted the key can still read the repo, though it''s gone from this PC.'
-    $send = $true
-    if (-not $owner) {
-        $owner = (Read-Host 'The tests'' repo owner''s email address, to email them this line (Enter to skip)').Trim()
-        $send = [bool]$owner
-    } elseif ((Read-Host "Open an email to $owner with this line in it? [Y/n]") -match '^(n|no)$') {
-        $send = $false
-    }
-    if ($send) {
+    # Opened in the mail app, or shown here to copy into any mail app or
+    # message (tester, 2026-12-09: not everyone wants their mail app opened).
+    $answer = (Read-Host 'Email the owner this line? [M] open it in your mail app, [S] show it here to copy, [N] skip (M/s/n)').Trim()
+    if ($answer -notmatch '^(n|no)$') {
+        if (-not $owner) {
+            $owner = (Read-Host 'The tests'' repo owner''s email address (Enter to leave it out)').Trim()
+        }
         $subject = "Please delete the Zigbee tests' deploy key for $env:COMPUTERNAME"
         $body = "Hi,`n`nI've uninstalled the Zigbee platform interop tests from $env:COMPUTERNAME. Please delete " +
                 "its deploy key from platform_test_automation (Settings > Deploy keys): the one with this " +
                 "fingerprint.`n`n$fingerprint`n`nThanks"
-        try {
-            Start-Process ("mailto:$owner" + '?subject=' + [uri]::EscapeDataString($subject) +
-                           '&body=' + [uri]::EscapeDataString($body)) -ErrorAction Stop
-            Say '  Your mail app has the email ready: press Send there.'
-        } catch {
-            Say "  No mail app opened: send the line above to $owner yourself."
+        $show = $answer -match '^s'
+        if (-not $show) {
+            try {
+                Start-Process ("mailto:$owner" + '?subject=' + [uri]::EscapeDataString($subject) +
+                               '&body=' + [uri]::EscapeDataString($body)) -ErrorAction Stop
+                Say '  Your mail app has the email ready: press Send there.'
+            } catch {
+                Say '  No mail app opened. Here''s the email to copy:'
+                $show = $true
+            }
+        }
+        if ($show) {
+            $to = if ($owner) { $owner } else { '(the repo owner)' }
+            Say ''
+            Say '  ---- copy from here ----'
+            Say "To: $to"
+            Say "Subject: $subject"
+            Say ''
+            Say $body
+            Say '  ---- to here ----'
         }
     }
 }
