@@ -29,24 +29,31 @@ detached() {
     # Runs "$@" in the background, detached from this Terminal window (its
     # own session, no terminal), so the window can close without asking
     # whether to stop it, and closing it doesn't stop it.
+    # It forks first: setsid() refuses a process-group leader, and one left in
+    # the window made Terminal ask "terminate running processes?" (2026-12-09).
     if [ -x /usr/bin/perl ]; then
-        /usr/bin/perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV or exit 1' "$@" </dev/null >/dev/null 2>&1 &
+        /usr/bin/perl -MPOSIX -e 'fork and exit; POSIX::setsid(); exec @ARGV or exit 1' "$@" </dev/null >/dev/null 2>&1 &
     else  # still runs; the window may then ask before closing
         nohup "$@" </dev/null >/dev/null 2>&1 &
     fi
 }
+# This Terminal window's id, read now while it's the front window, so it
+# can be closed at the end. Terminal's "tty of selected tab" failed to
+# compile on a Mac (-2740, 2026-12-03); "id of front window" works.
+THIS_WINDOW=""
+if [ "${TERM_PROGRAM:-}" = "Apple_Terminal" ]; then
+    THIS_WINDOW=$(/usr/bin/osascript -e 'tell application "Terminal" to get id of front window' 2>/dev/null)
+    case "$THIS_WINDOW" in ''|*[!0-9]*) THIS_WINDOW="" ;; esac
+fi
 close_this_window() {
     # Terminal keeps a finished script's window open ("[Process completed]").
-    # This asks it to close this window (found by its terminal device, so no
-    # other window is touched) a moment after the script has exited. The
-    # first time, macOS may ask to let Terminal control Terminal; if that's
+    # This asks it to close this window (by the id read above, so no other
+    # window is touched) a moment after the script has exited. The first
+    # time, macOS may ask to let Terminal control Terminal; if that's
     # refused, or anything else fails, the window just stays open.
-    [ "${TERM_PROGRAM:-}" = "Apple_Terminal" ] || return 0
-    local me
-    me=$(tty 2>/dev/null) || return 0
-    detached /usr/bin/osascript -e 'on run argv' -e 'delay 1' -e 'tell application "Terminal"' \
-        -e 'repeat with w in windows' -e 'if tty of selected tab of w is item 1 of argv then' \
-        -e 'close w' -e 'exit repeat' -e 'end if' -e 'end repeat' -e 'end tell' -e 'end run' "$me"
+    [ -n "$THIS_WINDOW" ] || return 0
+    detached /usr/bin/osascript -e 'delay 1' \
+        -e "tell application \"Terminal\" to close (every window whose id is $THIS_WINDOW)"
 }
 finish() {
     [ -t 0 ] && read -rp "Press Enter to close this window. " _
