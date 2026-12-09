@@ -85,6 +85,14 @@ if ($hasInventory) { Say "  (your lab inventory, $inventory, is kept: moved to y
 $fingerprint = ''
 $keygen = Get-Command ssh-keygen -ErrorAction SilentlyContinue
 if ((Test-Path -LiteralPath "$key.pub") -and $keygen) { $fingerprint = (& $keygen.Source -lf "$key.pub") 2>$null }
+# Its title on GitHub: the PC's name when it was installed (the installer's
+# email asks the owner to use that), which the key's own name carries:
+# zigbee-tests-<name>.
+$keyTitle = ''
+if (Test-Path -LiteralPath "$key.pub") {
+    $parts = ([string](Get-Content -LiteralPath "$key.pub" -TotalCount 1)).Trim() -split '\s+'
+    if ($parts.Count -ge 3) { $keyTitle = $parts[2] -replace '^zigbee-tests-', '' }
+}
 
 # The shared tools Install-Windows.cmd installs with winget, if winget lists them.
 $tools = [ordered]@{ 'Python.Python.3.14' = 'Python 3.14'; 'Python.Python.3.13' = 'Python 3.13';
@@ -177,20 +185,23 @@ if ($fingerprint) {
     # Only the repo's owner can delete a deploy key (tester, 2026-12-09):
     # whoever uninstalls sends them this line to find it by.
     Say 'Last step: ask the tests'' repo owner to delete this PC''s access key from GitHub (only they'
-    Say 'can). Send them this line, which identifies it:'
-    Say "  $fingerprint"
-    Say '(For the owner: platform_test_automation > Settings > Deploy keys, which shows the same SHA256'
-    Say 'fingerprint.) Until it''s deleted the key can still read the repo, though it''s gone from this PC.'
+    Say 'can). Send them these lines, which identify it:'
+    if ($keyTitle) { Say "  Title: $keyTitle" }
+    Say "  Fingerprint: $fingerprint"
+    Say '(For the owner: platform_test_automation > Settings > Deploy keys, which lists it by that title'
+    Say 'and SHA256 fingerprint.) Until it''s deleted the key can still read the repo, though it''s gone from this PC.'
     # Opened in the mail app, or shown here to copy into any mail app or
     # message (tester, 2026-12-09: not everyone wants their mail app opened).
-    $answer = (Read-Host 'Email the owner this line? [M] open it in your mail app, [S] show it here to copy, [N] skip (M/s/n)').Trim()
+    $answer = (Read-Host 'Email the owner these lines? [M] open it in your mail app, [S] show it here to copy, [N] skip (M/s/n)').Trim()
     if ($answer -notmatch '^(n|no)$') {
         if (-not $owner) {
             $owner = (Read-Host 'The tests'' repo owner''s email address (Enter to leave it out)').Trim()
         }
-        $subject = "Please delete the Zigbee tests' deploy key for $env:COMPUTERNAME"
-        $body = "Hi,`n`nI've uninstalled the Zigbee platform interop tests from $env:COMPUTERNAME. Please delete " +
-                "its deploy key from platform_test_automation (Settings > Deploy keys): the one with this " +
+        $host_ = if ($keyTitle) { $keyTitle } else { $env:COMPUTERNAME }
+        $titled = if ($keyTitle) { " titled $keyTitle," } else { '' }
+        $subject = "Please delete the Zigbee tests' deploy key for $host_"
+        $body = "Hi,`n`nI've uninstalled the Zigbee platform interop tests from $host_. Please delete " +
+                "its deploy key from platform_test_automation (Settings > Deploy keys): the one$titled with this " +
                 "fingerprint.`n`n$fingerprint`n`nThanks"
         $show = $answer -match '^s'
         if (-not $show) {

@@ -80,7 +80,7 @@ email_owner() {  # email_owner OPENER: the email to the owner, asking them to de
     # message (tester, 2026-12-09: not everyone wants their mail app opened).
     [ -t 0 ] || return 0
     local owner="$OWNER" answer host subject body
-    read -rp "Email the owner this line? [M] open it in your mail app, [S] show it here to copy, [N] skip (M/s/n): " answer
+    read -rp "Email the owner these lines? [M] open it in your mail app, [S] show it here to copy, [N] skip (M/s/n): " answer
     answer="${answer%$'\r'}"
     case "$answer" in [Nn]|[Nn][Oo]) return 0 ;; esac
     if [ -z "$owner" ]; then
@@ -88,11 +88,11 @@ email_owner() {  # email_owner OPENER: the email to the owner, asking them to de
         owner="${owner%$'\r'}"
         owner="${owner// /}"
     fi
-    host=$(hostname -s 2>/dev/null || hostname)
+    host="${key_title:-$(hostname -s 2>/dev/null || hostname)}"
     subject="Please delete the Zigbee tests' deploy key for $host"
     body="Hi,
 
-I've uninstalled the Zigbee platform interop tests from $host. Please delete its deploy key from platform_test_automation (Settings > Deploy keys): the one with this fingerprint.
+I've uninstalled the Zigbee platform interop tests from $host. Please delete its deploy key from platform_test_automation (Settings > Deploy keys): the one${key_title:+ titled $key_title,} with this fingerprint.
 
 $fingerprint
 
@@ -142,6 +142,12 @@ INVENTORY="${INSTALL_DIR:+$INSTALL_DIR/lab_inventory.xlsx}"
 
 fingerprint=""
 [ -f "$KEY.pub" ] && fingerprint=$(ssh-keygen -lf "$KEY.pub" 2>/dev/null)
+# Its title on GitHub: the PC's name when it was installed (the installer's
+# email asks the owner to use that), which the key's own name carries:
+# zigbee-tests-<name>.
+key_title=""
+[ -f "$KEY.pub" ] && key_title=$(awk '{print $3}' "$KEY.pub" 2>/dev/null)
+key_title="${key_title#zigbee-tests-}"
 
 present=""
 for pkg in $OPTIONAL_PACKAGES; do installed "$pkg" && present="$present $pkg"; done
@@ -216,10 +222,11 @@ if [ -n "$fingerprint" ]; then
     # Only the repo's owner can delete a deploy key (tester, 2026-12-09):
     # whoever uninstalls sends them this line to find it by.
     say "Last step: ask the tests' repo owner to delete this PC's access key from GitHub (only they"
-    say "can). Send them this line, which identifies it:"
-    say "  $fingerprint"
-    say "(For the owner: platform_test_automation > Settings > Deploy keys, which shows the same SHA256"
-    say "fingerprint.) Until it's deleted the key can still read the repo, though it's gone from this PC."
+    say "can). Send them these lines, which identify it:"
+    [ -n "$key_title" ] && say "  Title: $key_title"
+    say "  Fingerprint: $fingerprint"
+    say "(For the owner: platform_test_automation > Settings > Deploy keys, which lists it by that title"
+    say "and SHA256 fingerprint.) Until it's deleted the key can still read the repo, though it's gone from this PC."
     email_owner xdg-open
 fi
 say "You stay in the dialout group (serial ports); other tools may need it."
