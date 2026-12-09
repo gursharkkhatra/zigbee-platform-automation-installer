@@ -10,8 +10,8 @@ to it, with the repository owner's approval.
 Ask your lab (in person or by direct message, never in a shared document)
 for:
 
-- **who the tests' repository owner is:** they add this PC's access key
-  during the install;
+- **who the tests' repository owner is, and their email address:** they
+  add this PC's access key during the install;
 - the **Home Assistant host's address**, and the **password** of its
   Terminal & SSH add-on.
 
@@ -70,7 +70,7 @@ Have the **sniffer** (the nRF52840 USB dongle) plugged in before you start.
    edit the lab inventory with; say No if you'll use Excel. Without either,
    the only changes this PC can make to the inventory are Add device's
    (new devices, and what Z2M reports): anything else (Active, Known
-   Issues, reset steps, removing a device) means editing the file on a
+   Issues, Notes, changing reset steps, removing a device) means editing the file on a
    computer that has one. Then it opens the installer window.
 3. **Follow the installer window.** Its steps:
    - **Access:** it shows this PC's access key. Copy it and send it to the
@@ -157,7 +157,8 @@ prompts as installing; on Linux, in a terminal: `bash Uninstall-Linux.sh`).
 It lists what it will remove and asks first. Your own lab inventory is
 kept, and so are your test results unless you say otherwise (both are moved
 to your home folder), and it asks separately about each shared tool
-(Python, Git, Wireshark, LibreOffice), defaulting to no. Afterwards, ask the tests'
+the installer added on this OS (such as Wireshark and LibreOffice; on
+Linux never Python or Git, which the system needs), defaulting to no. Afterwards, ask the tests'
 repository owner to delete this PC's access key; the uninstaller shows
 which one, and offers to open an email to them with it.
 
