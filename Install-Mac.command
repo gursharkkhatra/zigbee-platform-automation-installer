@@ -45,6 +45,7 @@ close_this_window() {
 }
 finish() {
     read -rp "Press Enter to close this window. " _
+    say "If this window doesn't close by itself, you can close it now."
     close_this_window
     exit "$1"
 }
@@ -205,6 +206,6 @@ fi
 say "Opening the installer window..."
 detached "$PYTHON" installer_window.py
 sleep 2
-say "The installer window is open; this Terminal window closes now."
+say "The installer window is open. If this Terminal window doesn't close by itself, you can close it now."
 close_this_window
 exit 0
