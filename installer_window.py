@@ -981,7 +981,7 @@ class InstallerWindow:
                 self.form["inventory"].set(os.path.normpath(path))
         ttk.Button(form, text="Browse...", command=browse).grid(row=6, column=2, sticky="w", pady=(10, 3))
         ttk.Label(form, foreground="gray", wraplength=420, justify="left",
-                  text="No inventory yet? Leave it empty: the next page's Fix what it can starts your own from "
+                  text="No inventory yet? Leave it empty: the next page, Checks, starts your own from "
                        "the CSA lab's device list (the setup window's Make my own copy... also offers a blank "
                        "one).").grid(
             row=7, column=1, columnspan=2, sticky="w", padx=8)
@@ -1007,29 +1007,31 @@ class InstallerWindow:
 
     def _page_checks(self):
         ttk = self.ttk
+        # One pass that checks and fixes, run as the page opens (tester,
+        # 2026-12-09): a separate "Fix what it can" was easy to skip, and
+        # skipping it left the lab with no inventory. Every fix doctor makes
+        # without asking is safe to make unasked (the Exegin unit's isn't
+        # one of them).
         self.heading("Checks",
-                     "Checks this PC, the config, the sniffer, Home Assistant and Zigbee2MQTT. Green is fine; "
-                     "yellow is a warning; red needs fixing. \"Fix what it can\" makes the fixes doctor knows; "
-                     "the rest say what to do. You can finish with warnings.")
+                     "Checks this PC, the config, the sniffer, Home Assistant and Zigbee2MQTT, and fixes what it "
+                     "can (such as making your copy of the lab inventory). Green is fine (or was fixed); yellow "
+                     "is a warning; red needs fixing: it says what to do. Fix that, then press Check and fix "
+                     "again. You can finish with warnings.")
         row = ttk.Frame(self.body)
         row.pack(anchor="w")
-        run = ttk.Button(row, text="Run checks", command=lambda: start(False))
-        run.pack(side="left")
-        fix = ttk.Button(row, text="Fix what it can", command=lambda: start(True))
-        fix.pack(side="left", padx=8)
+        again = ttk.Button(row, text="Check and fix again", command=lambda: start())
+        again.pack(side="left")
         summary = ttk.Label(self.body, text="")
         summary.pack(anchor="w", pady=(6, 0))
         self.current_log = self.log_box(16)
 
-        def start(with_fixes):
-            for b in (run, fix):
-                b.configure(state="disabled")
-            summary.configure(text="Checking (this can take a minute)...", foreground="")
-            self.run_in_background(lambda log: run_doctor(log, fix=with_fixes), finished)
+        def start():
+            again.configure(state="disabled")
+            summary.configure(text="Checking and fixing (this can take a minute)...", foreground="")
+            self.run_in_background(lambda log: run_doctor(log, fix=True), finished)
 
         def finished(ok, counts):
-            for b in (run, fix):
-                b.configure(state="normal")
+            again.configure(state="normal")
             if not ok:
                 summary.configure(text=f"The checks couldn't run: {counts}", foreground="#cf222e")
                 return
@@ -1038,7 +1040,7 @@ class InstallerWindow:
                               foreground="#cf222e" if fails else "#1a7f37")
             self.complete(enable_next=True)
         self.next_button.configure(state="normal")
-        start(False)
+        start()
 
     # --- 6. Finish ------------------------------------------------------------
 
