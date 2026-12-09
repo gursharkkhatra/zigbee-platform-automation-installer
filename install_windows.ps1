@@ -116,13 +116,15 @@ try {
         # Optional: only for editing the lab inventory by hand (2026-12-09).
         Say ''
         Say 'There''s no Excel or LibreOffice on this PC, to edit the lab inventory (an .xlsx file) with.'
-        Say '(The tests themselves don''t need one.)'
+        Say 'The tests run without one, and Add device... still adds devices and fills in what Z2M reports;'
+        Say 'but any other change (Active, Known Issues, reset steps, removing a device) needs one.'
         $answer = Read-Host 'Install LibreOffice (free, about 350 MB)? [Y/n]'
         if ($answer -notmatch '^(n|no)$') {
             try { Install-Package 'LibreOffice' @('TheDocumentFoundation.LibreOffice') @() }
             catch { Say "  LibreOffice wasn't installed: $($_.Exception.Message) Carrying on." }
         } else {
-            Say '  Skipped. Install Excel or LibreOffice later to edit the inventory by hand.'
+            Say '  Skipped. To change the inventory later (Active, Known Issues, reset steps, removing a device),'
+            Say '  install Excel or LibreOffice then, or edit the file on a computer that has one and copy it back.'
         }
     }
     $window = Join-Path $PSScriptRoot 'installer_window.py'

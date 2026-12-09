@@ -165,7 +165,9 @@ fi
 if ! xlsx_app >/dev/null; then
     say ""
     say "There's no Excel or LibreOffice on this Mac, to edit the lab inventory (an .xlsx file) with."
-    say "(The tests themselves don't need one. Numbers isn't enough: it saves a separate .numbers file.)"
+    say "The tests run without one, and Add device... still adds devices and fills in what Z2M reports;"
+    say "but any other change (Active, Known Issues, reset steps, removing a device) needs one."
+    say "Numbers isn't enough: it saves a separate .numbers file."
     if ask_yes "Install LibreOffice (free, about 300 MB)?"; then
         say "Installing LibreOffice..."
         case "$(uname -m)" in arm64) lo_arch=aarch64 lo_name=aarch64 ;; *) lo_arch=x86_64 lo_name=x86-64 ;; esac
@@ -188,7 +190,8 @@ if ! xlsx_app >/dev/null; then
         hdiutil detach -quiet "$mount" 2>/dev/null
         rm -f /tmp/zigbee-libreoffice.dmg
     else
-        say "  Skipped. Install Excel or LibreOffice later to edit the inventory by hand."
+        say "  Skipped. To change the inventory later (Active, Known Issues, reset steps, removing a device),"
+        say "  install Excel or LibreOffice then, or edit the file on a computer that has one and copy it back."
     fi
 fi
 

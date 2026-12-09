@@ -123,7 +123,8 @@ if ! have_xlsx_app && have apt-get; then
     # Asked in a terminal only: never a large install nobody agreed to.
     say ""
     say "There's no LibreOffice here, to edit the lab inventory (an .xlsx file) with."
-    say "(The tests themselves don't need one.)"
+    say "The tests run without one, and Add device... still adds devices and fills in what Z2M reports;"
+    say "but any other change (Active, Known Issues, reset steps, removing a device) needs one."
     answer=n
     if [ -t 0 ]; then
         read -rp "Install LibreOffice Calc (free, a few hundred MB)? [Y/n]: " answer
@@ -139,7 +140,8 @@ if ! have_xlsx_app && have apt-get; then
             else
                 say "  LibreOffice Calc wasn't installed (see above). Carrying on."
             fi ;;
-        *) [ -t 0 ] && say "  Skipped. Install LibreOffice later to edit the inventory by hand." ;;
+        *) say "  Skipped. To change the inventory later (Active, Known Issues, reset steps, removing a device),"
+           say "  install LibreOffice then, or edit the file on a computer that has one and copy it back." ;;
     esac
 fi
 

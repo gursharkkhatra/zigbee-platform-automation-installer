@@ -67,8 +67,11 @@ Have the **sniffer** (the nRF52840 USB dongle) plugged in before you start.
 
    It installs whatever is missing (Python, Git, Wireshark). If there's no
    Excel or LibreOffice, it asks whether to install LibreOffice (free), to
-   edit the lab inventory with; say No if you'll use Excel. Then it opens
-   the installer window.
+   edit the lab inventory with; say No if you'll use Excel. Without either,
+   the only changes this PC can make to the inventory are Add device's
+   (new devices, and what Z2M reports): anything else (Active, Known
+   Issues, reset steps, removing a device) means editing the file on a
+   computer that has one. Then it opens the installer window.
 3. **Follow the installer window.** Its steps:
    - **Access:** it shows this PC's access key. Copy it and send it to the
      tests' repository owner, or press **Email it to the owner...** to have
