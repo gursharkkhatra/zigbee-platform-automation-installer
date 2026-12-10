@@ -161,6 +161,8 @@ kept, and so are your test results unless you say otherwise (both are moved
 to your home folder), and it asks separately about each shared tool
 the installer added on this OS (such as Wireshark and LibreOffice; on
 Linux never Python or Git, which the system needs), defaulting to no.
+Python is offered only if the installer itself installed it: a Python that
+was already on the computer is left alone.
 It also asks whether to keep this PC's access key (default: remove it):
 keep it to install again on this computer without a new key. If it's
 removed, ask the tests' repository owner to delete it on GitHub; the

@@ -128,6 +128,12 @@ if [ -z "$PYTHON" ]; then
         as_admin "/usr/sbin/installer -pkg /tmp/zigbee-python.pkg -target /"; then
         rm -f /tmp/zigbee-python.pkg
         PYTHON=$(find_python)
+        # Which Python this installed, so the uninstaller offers to remove
+        # only that one, never one the Mac had already (2026-12-10).
+        if [ -n "$PYTHON" ]; then
+            mkdir -p "$HOME/.config/zigbee-tests"
+            echo "${PY_VERSION%.*}" > "$HOME/.config/zigbee-tests/installed_python"
+        fi
     fi
     if [ -z "$PYTHON" ]; then
         say "Problem: Python couldn't be installed. Install it from https://www.python.org/downloads/macos/"

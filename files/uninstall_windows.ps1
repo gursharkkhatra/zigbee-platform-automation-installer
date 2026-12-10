@@ -8,7 +8,9 @@
 # "Zigbee Tests" desktop shortcut and the sniffer plugin copied into
 # Wireshark. Then it asks about each shared tool the installer may have
 # added with winget (Python, Git, Wireshark, LibreOffice): other programs can use
-# those, so the answer defaults to no.
+# those, so the answer defaults to no. Python is offered only if the
+# installer installed it (it records the winget ID in
+# %APPDATA%\ZigbeeTests\installed_python.txt); any other Python stays.
 #
 # Kept, moved to your home folder: your own lab inventory
 # (lab_inventory.xlsx) always, and your test results unless you say
@@ -105,11 +107,20 @@ if (Test-Path -LiteralPath "$key.pub") {
 $tools = [ordered]@{ 'Python.Python.3.14' = 'Python 3.14'; 'Python.Python.3.13' = 'Python 3.13';
                      'Git.Git' = 'Git'; 'WiresharkFoundation.Wireshark' = 'Wireshark';
                      'TheDocumentFoundation.LibreOffice' = 'LibreOffice' }
+# Python only if the installer added it (it records the winget ID), never
+# one the PC already had: other programs and people use those (2026-12-10).
+$pythonRecord = Join-Path $(if ($env:APPDATA) { $env:APPDATA } else { $HOME }) 'ZigbeeTests\installed_python.txt'
+$ourPython = if (Test-Path -LiteralPath $pythonRecord) {
+    ([string](Get-Content -LiteralPath $pythonRecord -TotalCount 1)).Trim() } else { '' }
 $installedTools = [ordered]@{}
+$otherPythons = @()
 if (Get-Command winget -ErrorAction SilentlyContinue) {
     foreach ($id in $tools.Keys) {
         $listed = & winget list --id $id -e --accept-source-agreements 2>$null | Out-String
-        if ($LASTEXITCODE -eq 0 -and $listed -match [regex]::Escape($id)) { $installedTools[$id] = $tools[$id] }
+        if ($LASTEXITCODE -eq 0 -and $listed -match [regex]::Escape($id)) {
+            if ($id -like 'Python.Python.*' -and $id -ne $ourPython) { $otherPythons += $tools[$id] }
+            else { $installedTools[$id] = $tools[$id] }
+        }
     }
 }
 if ($installedTools.Count) {
@@ -117,6 +128,7 @@ if ($installedTools.Count) {
     Say 'Shared tools found (each asked about separately; other programs may use them):'
     foreach ($name in $installedTools.Values) { Say "  $name" }
 }
+foreach ($name in $otherPythons) { Say "$($name): left alone (the installer didn't add it)." }
 Say ''
 
 if ($DryRun) { Say '-DryRun: nothing removed.'; exit 0 }
@@ -191,7 +203,15 @@ if ($removing) {
 foreach ($id in $installedTools.Keys) {
     if (Ask "Remove $($installedTools[$id])?") {
         & winget uninstall --id $id -e --silent --accept-source-agreements
-        if ($LASTEXITCODE -eq 0) { Say '  Done.' } else { Say "  Problem: winget couldn't remove it (exit $LASTEXITCODE)." }
+        if ($LASTEXITCODE -eq 0) {
+            Say '  Done.'
+            if ($id -eq $ourPython) {
+                Remove-Item -LiteralPath $pythonRecord -Force -ErrorAction SilentlyContinue
+                $folder = Split-Path $pythonRecord -Parent
+                if ((Test-Path -LiteralPath $folder) -and -not (Get-ChildItem -LiteralPath $folder -Force)) {
+                    Remove-Item -LiteralPath $folder }
+            }
+        } else { Say "  Problem: winget couldn't remove it (exit $LASTEXITCODE)." }
     }
 }
 

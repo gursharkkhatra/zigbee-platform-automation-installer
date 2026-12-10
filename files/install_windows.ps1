@@ -68,7 +68,7 @@ function Install-Package([string]$name, [string[]]$ids, [string[]]$extra) {
     foreach ($id in $ids) {
         Say "  Installing $name ($id). Approve the Windows prompt if one appears..."
         & winget install --id $id -e --silent --accept-package-agreements --accept-source-agreements @extra
-        if ($LASTEXITCODE -eq 0) { Update-SessionPath; return }
+        if ($LASTEXITCODE -eq 0) { $script:installedId = $id; Update-SessionPath; return }
         Say "  ($id didn't install, exit $LASTEXITCODE)"
     }
     throw "$name couldn't be installed with winget. Install it yourself, then double-click Install-Windows.cmd again."
@@ -103,6 +103,11 @@ try {
     if (-not $python) {
         # A per-user install: no administrator approval needed.
         Install-Package 'Python' @('Python.Python.3.14', 'Python.Python.3.13') @('--scope', 'user')
+        # Which Python this installed, so the uninstaller offers to remove
+        # only that one, never one the PC had already (2026-12-10).
+        $record = Join-Path $(if ($env:APPDATA) { $env:APPDATA } else { $HOME }) 'ZigbeeTests\installed_python.txt'
+        New-Item -ItemType Directory -Force -Path (Split-Path $record -Parent) | Out-Null
+        Set-Content -LiteralPath $record -Value $script:installedId -Encoding ascii
         $python = Find-Python
         if (-not $python) { throw 'Python was installed but isn''t found yet. Double-click Install-Windows.cmd again.' }
     }

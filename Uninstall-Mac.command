@@ -10,7 +10,9 @@
 # "Zigbee Tests" desktop shortcut and the sniffer plugin copied into
 # Wireshark. Then it asks about each shared tool the installer may have
 # added (python.org's Python, Apple's developer tools, Wireshark, LibreOffice): other
-# programs can use those, so the answer defaults to no.
+# programs can use those, so the answer defaults to no. Python is offered
+# only if the installer installed it (it records the version in
+# ~/.config/zigbee-tests/installed_python); any other Python stays.
 #
 # Kept, moved to your home folder: your own lab inventory
 # (lab_inventory.xlsx) always, and your test results unless you say
@@ -21,7 +23,8 @@
 # The tests' folder is the one the installer recorded in
 # ~/.config/zigbee-tests/install_location (else ~/lab-tools/platform_test_automation),
 # and it is only removed if it really is the tests (a Git copy with run_test.py).
-# ZIGBEE_INSTALL_DIR and ZIGBEE_SSH_DIR are honoured, as in the installer.
+# ZIGBEE_INSTALL_DIR and ZIGBEE_SSH_DIR are honoured, as in the installer;
+# ZIGBEE_PY_FRAMEWORKS (where python.org Pythons are) only for testing.
 
 set -u
 say() { printf '%s\n' "$*"; }
@@ -180,7 +183,17 @@ key_title=""
 [ -f "$KEY.pub" ] && key_title=$(awk '{print $3}' "$KEY.pub" 2>/dev/null)
 key_title="${key_title#zigbee-tests-}"
 
-pythons=$(ls -d /Library/Frameworks/Python.framework/Versions/3.1[0-9] 2>/dev/null)
+# Only the Python the installer added (it records its version), never one
+# the Mac already had: other programs and people use those (2026-12-10).
+PY_RECORD="$HOME/.config/zigbee-tests/installed_python"
+our_python=""
+[ -f "$PY_RECORD" ] && our_python=$(head -n 1 "$PY_RECORD" | tr -d '\r[:space:]')
+pythons=""
+other_pythons=""
+for p in $(ls -d "${ZIGBEE_PY_FRAMEWORKS:-/Library/Frameworks/Python.framework/Versions}"/3.1[0-9] 2>/dev/null); do
+    if [ -n "$our_python" ] && [ "$(basename "$p")" = "$our_python" ]; then pythons="$p"
+    else other_pythons="$other_pythons $(basename "$p")"; fi
+done
 tools=""
 for p in $pythons; do tools="$tools
   python.org's Python $(basename "$p")"; done
@@ -194,6 +207,8 @@ if [ -n "$tools" ]; then
     say ""
     say "Shared tools found (each asked about separately; other programs may use them):$tools"
 fi
+[ -n "$other_pythons" ] &&
+    say "python.org's Python$other_pythons: left alone (the installer didn't add it)."
 say ""
 
 if [ $DRY_RUN = 1 ]; then
@@ -274,6 +289,7 @@ done
     rm -f /Library/Frameworks/Python.framework/Versions/Current
 pkgutil --pkgs | grep -E "^org\.python\.Python\..*-$v\$" | while read -r pkg; do pkgutil --forget "\$pkg" >/dev/null; done
 EOF
+        remove_py_record=1
     fi
 done
 if [ -d /Library/Developer/CommandLineTools ] &&
@@ -299,7 +315,15 @@ cat >> "$admin_script" <<'EOF'
 EOF
 if grep -q 'rm -rf "/Library/Frameworks\|CommandLineTools\|Wireshark.app\|LibreOffice.app' "$admin_script"; then
     say "Removing the chosen tools (approve with your Mac password)..."
-    if as_admin "$admin_script"; then say "  Done."; else say "  Problem: they couldn't all be removed."; fi
+    if as_admin "$admin_script"; then
+        say "  Done."
+        if [ "${remove_py_record:-0}" = 1 ]; then
+            rm -f "$PY_RECORD"
+            rmdir "$(dirname "$PY_RECORD")" 2>/dev/null
+        fi
+    else
+        say "  Problem: they couldn't all be removed."
+    fi
 fi
 rm -f "$admin_script"
 
