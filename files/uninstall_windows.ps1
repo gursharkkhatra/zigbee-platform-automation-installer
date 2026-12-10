@@ -121,12 +121,15 @@ Say ''
 
 if ($DryRun) { Say '-DryRun: nothing removed.'; exit 0 }
 
+# No here keeps the tests, but the shared tools are still asked about
+# (tester, 2026-12-10: No used to end the uninstaller).
 $keepKey = $false
+$removing = $false
 if ($found) {
-    if (-not (Ask 'Remove the tests and their files listed above? Close the Zigbee Tests window first.')) {
-        Say 'Nothing removed.'
-        exit 0
-    }
+    $removing = Ask 'Remove the tests and their files listed above? Close the Zigbee Tests window first.'
+    if (-not $removing) { Say 'The tests and their files stay. (The shared tools are still asked about.)' }
+}
+if ($removing) {
     if ($hasKey) {
         $keepKey = Ask 'Keep this PC''s access key, to reinstall later without asking the repo owner again? (No removes it)'
     }
@@ -193,7 +196,9 @@ foreach ($id in $installedTools.Keys) {
 }
 
 Say ''
-if ($keepKey) {
+if (-not $removing) {
+    # Nothing of the tests' removed: the key stays, nothing to tell the owner.
+} elseif ($keepKey) {
     Say "This PC's access key is kept ($key): installing again here uses it, with nothing to ask the"
     Say 'repo owner. It can still read the tests'' repo. If this PC is leaving the lab, run the uninstaller'
     Say 'again and don''t keep it.'
@@ -242,4 +247,5 @@ if ($keepKey) {
         }
     }
 }
-Say 'Uninstall finished. To install again, double-click Install-Windows.cmd.'
+if ($removing) { Say 'Uninstall finished. To install again, double-click Install-Windows.cmd.' }
+else { Say 'Done. The tests are still installed.' }

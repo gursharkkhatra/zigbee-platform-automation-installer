@@ -170,11 +170,17 @@ if [ $DRY_RUN = 1 ]; then
 fi
 
 keep_key=0
+# No here keeps the tests, but the shared tools are still asked about
+# (tester, 2026-12-10: No used to end the uninstaller).
+removing=0
 if [ $found = 1 ]; then
-    if ! ask "Remove the tests and their files listed above?"; then
-        say "Nothing removed."
-        finish 0
+    if ask "Remove the tests and their files listed above?"; then
+        removing=1
+    else
+        say "The tests and their files stay. (The shared tools are still asked about.)"
     fi
+fi
+if [ $removing = 1 ]; then
     if has_results; then
         if ask "Also delete your test results? (No moves them to your home folder)"; then
             :
@@ -232,7 +238,9 @@ if [ -n "$remove" ]; then
 fi
 
 say ""
-if [ $keep_key = 1 ]; then
+if [ $removing = 0 ]; then
+    :  # nothing of the tests' removed: the key stays, nothing to tell the owner
+elif [ $keep_key = 1 ]; then
     say "This PC's access key is kept ($KEY): installing again here uses it, with nothing to ask the"
     say "repo owner. It can still read the tests' repo. If this PC is leaving the lab, run the uninstaller"
     say "again and don't keep it."
@@ -248,5 +256,9 @@ elif [ -n "$fingerprint" ]; then
     email_owner xdg-open
 fi
 say "You stay in the dialout group (serial ports); other tools may need it."
-say "Uninstall finished. To install again, run Install-Linux.sh."
+if [ $removing = 1 ]; then
+    say "Uninstall finished. To install again, run Install-Linux.sh."
+else
+    say "Done. The tests are still installed."
+fi
 finish 0
