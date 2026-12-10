@@ -153,10 +153,17 @@ fi
 OWNER=""
 [ -n "$INSTALL_DIR" ] && [ -f "$INSTALL_DIR/$OWNER_FILE" ] &&
     OWNER=$(head -n 1 "$INSTALL_DIR/$OWNER_FILE" | tr -d '\r[:space:]')
-for item in "$INSTALL_DIR" "$KEY" "$KEY.pub" "$SHORTCUT" "$EXTCAP" "$LOCATION_FILE"; do
+for item in "$INSTALL_DIR" "$SHORTCUT" "$EXTCAP" "$LOCATION_FILE"; do
     if [ -e "$item" ]; then say "  $item"; found=1; fi
 done
-if has_alias; then say "  the '$ALIAS' entry in $SSH_CONFIG"; found=1; fi
+# The access key is asked about (tester, 2026-12-10): kept, a reinstall on
+# this computer needs nothing from the repo owner. Removed unless kept.
+has_key() { [ -e "$KEY" ] || [ -e "$KEY.pub" ] || has_alias; }
+if has_key; then
+    say "  this computer's access key ($KEY, $KEY.pub, and the '$ALIAS' entry in $SSH_CONFIG):"
+    say "    asked about, removed unless you choose to keep it"
+    found=1
+fi
 [ $found = 0 ] && say "  (nothing: the tests aren't installed for this user)"
 RESULTS="${INSTALL_DIR:+$INSTALL_DIR/Test_Results}"
 has_results() { [ -d "$RESULTS" ] && [ -n "$(ls -A "$RESULTS" 2>/dev/null)" ]; }
@@ -194,6 +201,7 @@ if [ $DRY_RUN = 1 ]; then
     exit 0
 fi
 
+keep_key=0
 if [ $found = 1 ]; then
     if ! ask "Remove the tests and their files listed above?"; then
         say "Nothing removed."
@@ -212,6 +220,9 @@ if [ $found = 1 ]; then
             say "  Your test results are now in $keep"
         fi
     fi
+    if has_key && ask "Keep this Mac's access key, to reinstall later without asking the repo owner again? (No removes it)"; then
+        keep_key=1
+    fi
     if [ -f "$INVENTORY" ]; then
         keep="$HOME/Zigbee Lab Inventory.xlsx"
         [ -e "$keep" ] && keep="$HOME/Zigbee Lab Inventory $(date +%Y-%m-%d_%H%M%S).xlsx"
@@ -226,9 +237,12 @@ if [ $found = 1 ]; then
         parent=$(dirname "$INSTALL_DIR")
         [ "$(basename "$parent")" = "lab-tools" ] && rmdir "$parent" 2>/dev/null  # if now empty
     fi
-    rm -f "$KEY" "$KEY.pub" "$SHORTCUT" "$EXTCAP" "$LOCATION_FILE"
+    rm -f "$SHORTCUT" "$EXTCAP" "$LOCATION_FILE"
     rmdir "$(dirname "$LOCATION_FILE")" 2>/dev/null
-    if has_alias; then
+    if [ $keep_key = 0 ]; then
+        rm -f "$KEY" "$KEY.pub"
+    fi
+    if [ $keep_key = 0 ] && has_alias; then
         cp "$SSH_CONFIG" "$SSH_CONFIG.before-zigbee-uninstall"
         # Drop the alias's block: its Host line up to the next Host/Match.
         awk -v alias="$ALIAS" '
@@ -284,7 +298,11 @@ fi
 rm -f "$admin_script"
 
 say ""
-if [ -n "$fingerprint" ]; then
+if [ $keep_key = 1 ]; then
+    say "This Mac's access key is kept ($KEY): installing again here uses it, with nothing to ask the"
+    say "repo owner. It can still read the tests' repo. If this Mac is leaving the lab, run the uninstaller"
+    say "again and don't keep it."
+elif [ -n "$fingerprint" ]; then
     # Only the repo's owner can delete a deploy key (tester, 2026-12-09):
     # whoever uninstalls sends them this line to find it by.
     say "Last step: ask the tests' repo owner to delete this Mac's access key from GitHub (only they"

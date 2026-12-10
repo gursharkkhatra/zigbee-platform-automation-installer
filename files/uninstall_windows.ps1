@@ -58,13 +58,17 @@ $sshConfig = Join-Path $sshDir 'config'
 $alias = 'github-zigbee-tests'
 $extcap = if ($env:APPDATA) { Join-Path $env:APPDATA 'Wireshark\extcap' } else { $null }
 
-$items = @($key, "$key.pub", (Join-Path $desktop 'Zigbee Tests.lnk'), $locationFile)
+$items = @((Join-Path $desktop 'Zigbee Tests.lnk'), $locationFile)
 if ($installDir) { $items = @($installDir) + $items }
 if ($extcap) { $items += (Join-Path $extcap 'nrf802154_sniffer.py'), (Join-Path $extcap 'nrf802154_sniffer.bat') }
 $present = @($items | Where-Object { Test-Path -LiteralPath $_ })
 $aliasPattern = "^\s*Host\s+$([regex]::Escape($alias))\s*$"
 $hasAlias = (Test-Path -LiteralPath $sshConfig) -and
     (@(Get-Content -LiteralPath $sshConfig) -match $aliasPattern).Count -gt 0
+# The access key is asked about (tester, 2026-12-10): kept, a reinstall on
+# this PC needs nothing from the repo owner. Removed unless kept.
+$keyFiles = @($key, "$key.pub" | Where-Object { Test-Path -LiteralPath $_ })
+$hasKey = $keyFiles.Count -gt 0 -or $hasAlias
 
 Say 'Zigbee platform interop tests - uninstall'
 Say '========================================='
@@ -72,8 +76,11 @@ Say ''
 Say 'Will remove:'
 if ($notTests) { Say "  (not $notTests`: it doesn't look like the tests, so it stays)" }
 foreach ($item in $present) { Say "  $item" }
-if ($hasAlias) { Say "  the '$alias' entry in $sshConfig" }
-$found = $present.Count -gt 0 -or $hasAlias
+if ($hasKey) {
+    Say "  this PC's access key ($key, $key.pub, and the '$alias' entry in $sshConfig):"
+    Say '    asked about, removed unless you choose to keep it'
+}
+$found = $present.Count -gt 0 -or $hasKey
 if (-not $found) { Say '  (nothing: the tests aren''t installed for this user)' }
 $results = if ($installDir) { Join-Path $installDir 'Test_Results' } else { '' }
 $hasResults = $results -and (Test-Path -LiteralPath $results) -and (Get-ChildItem -LiteralPath $results -Force | Select-Object -First 1)
@@ -114,10 +121,14 @@ Say ''
 
 if ($DryRun) { Say '-DryRun: nothing removed.'; exit 0 }
 
+$keepKey = $false
 if ($found) {
     if (-not (Ask 'Remove the tests and their files listed above? Close the Zigbee Tests window first.')) {
         Say 'Nothing removed.'
         exit 0
+    }
+    if ($hasKey) {
+        $keepKey = Ask 'Keep this PC''s access key, to reinstall later without asking the repo owner again? (No removes it)'
     }
     if ($hasResults -and -not (Ask 'Also delete your test results? (No moves them to your home folder)')) {
         $keep = Join-Path $HOME 'Zigbee Test Results'
@@ -144,6 +155,7 @@ if ($found) {
     }
     try {
         foreach ($item in $present) { Remove-Item -LiteralPath $item -Recurse -Force -ErrorAction Stop }
+        if (-not $keepKey) { foreach ($item in $keyFiles) { Remove-Item -LiteralPath $item -Force -ErrorAction Stop } }
     } catch {
         Say "Problem: $($_.Exception.Message)"
         Say 'Close every window of the tests (and any terminal open in their folder), then run this again.'
@@ -158,7 +170,7 @@ if ($found) {
         if ((Test-Path -LiteralPath $folder) -and -not (Get-ChildItem -LiteralPath $folder -Force)) {
             Remove-Item -LiteralPath $folder }
     }
-    if ($hasAlias) {
+    if ($hasAlias -and -not $keepKey) {
         Copy-Item -LiteralPath $sshConfig "$sshConfig.before-zigbee-uninstall"
         # Drop the alias's block: its Host line up to the next Host/Match.
         $kept = New-Object System.Collections.Generic.List[string]
@@ -181,7 +193,11 @@ foreach ($id in $installedTools.Keys) {
 }
 
 Say ''
-if ($fingerprint) {
+if ($keepKey) {
+    Say "This PC's access key is kept ($key): installing again here uses it, with nothing to ask the"
+    Say 'repo owner. It can still read the tests'' repo. If this PC is leaving the lab, run the uninstaller'
+    Say 'again and don''t keep it.'
+} elseif ($fingerprint) {
     # Only the repo's owner can delete a deploy key (tester, 2026-12-09):
     # whoever uninstalls sends them this line to find it by.
     Say 'Last step: ask the tests'' repo owner to delete this PC''s access key from GitHub (only they'

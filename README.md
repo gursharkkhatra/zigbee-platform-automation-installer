@@ -160,10 +160,12 @@ It lists what it will remove and asks first. Your own lab inventory is
 kept, and so are your test results unless you say otherwise (both are moved
 to your home folder), and it asks separately about each shared tool
 the installer added on this OS (such as Wireshark and LibreOffice; on
-Linux never Python or Git, which the system needs), defaulting to no. Afterwards, ask the tests'
-repository owner to delete this PC's access key; the uninstaller shows
-which one, and offers an email to them with it: opened in your mail app,
-or shown in the window to copy.
+Linux never Python or Git, which the system needs), defaulting to no.
+It also asks whether to keep this PC's access key (default: remove it):
+keep it to install again on this computer without a new key. If it's
+removed, ask the tests' repository owner to delete it on GitHub; the
+uninstaller shows which one, and offers an email to them with it:
+opened in your mail app, or shown in the window to copy.
 
 ## What this repository holds
 
