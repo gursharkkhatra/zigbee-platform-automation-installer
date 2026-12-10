@@ -22,9 +22,16 @@ CHECK_ONLY=0
 
 APT_PACKAGES="python3 python3-venv python3-tk git openssh-client tshark"
 
+python_versions() {
+    # Every python3.N on the PATH, newest first. Not a fixed list, so a
+    # release newer than this script (3.15, 2026-10) is found too.
+    (IFS=:; for d in $PATH; do ls "$d" 2>/dev/null; done) | sed -n 's/^python\(3\.[0-9][0-9]*\)$/\1/p' |
+        sort -u -t. -k2,2nr
+}
+
 find_python() {
     # The newest Python 3.10+ with Tk and venv (Debian splits those off).
-    for p in python3.14 python3.13 python3.12 python3.11 python3.10 python3; do
+    for p in $(for v in $(python_versions); do echo "python$v"; done) python3; do
         if command -v "$p" >/dev/null 2>&1 && "$p" -c \
             'import sys, tkinter, venv, ensurepip; sys.exit(0 if sys.version_info[:2] >= (3, 10) else 1)' \
             >/dev/null 2>&1; then

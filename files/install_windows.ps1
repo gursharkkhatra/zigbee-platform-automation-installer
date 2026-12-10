@@ -22,9 +22,16 @@ function Update-SessionPath {
 
 function Find-Python {
     # The newest Python 3.10+ with Tk: the py launcher first, then python.
+    # Every 3.x the launcher lists, newest first ("-V:3.14 *" lines; older
+    # launchers write "-3.14-64"). Not a fixed list, so a release newer than
+    # this script (3.15, 2026-10) is found too. Free-threaded "3.14t" builds
+    # are skipped.
     $tries = @()
     if (Get-Command py -ErrorAction SilentlyContinue) {
-        foreach ($v in '-3.14', '-3.13', '-3.12', '-3.11', '-3.10') { $tries += , @('py', $v) }
+        $listed = & py --list 2>$null | Out-String
+        $minors = [regex]::Matches($listed, '(?m)^\s*-(?:V:)?3\.(\d+)(?:-\d+)?(?=\s|\*|$)') |
+            ForEach-Object { [int]$_.Groups[1].Value } | Sort-Object -Descending -Unique
+        foreach ($m in $minors) { $tries += , @('py', "-3.$m") }
     }
     if (Get-Command python -ErrorAction SilentlyContinue) { $tries += , @('python') }
     $check = 'import sys, tkinter; print(sys.executable) if sys.version_info[:2] >= (3, 10) else sys.exit(1)'

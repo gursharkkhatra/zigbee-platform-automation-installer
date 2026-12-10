@@ -64,10 +64,21 @@ WIRESHARK_DMG_URL="https://www.wireshark.org/download/osx/Wireshark%20Latest.dmg
 LIBREOFFICE_STABLE_URL="https://download.documentfoundation.org/libreoffice/stable/"
 LIBREOFFICE_PAGE="https://www.libreoffice.org/download/download-libreoffice/"
 
+python_versions() {
+    # Every Python 3.x here, newest first: python.org's, and python3.N on
+    # the PATH (Homebrew's, say). Not a fixed list, so a release newer than
+    # this script (3.15, 2026-10) is found too.
+    {
+        ls -d /Library/Frameworks/Python.framework/Versions/3.* 2>/dev/null | sed 's|.*/||'
+        (IFS=:; for d in $PATH; do ls "$d" 2>/dev/null; done) | sed -n 's/^python\(3\.[0-9][0-9]*\)$/\1/p'
+    } | grep -E '^3\.[0-9]+$' | sort -u -t. -k2,2nr
+}
+
 find_python() {
     # The newest Python 3.10+ with a working Tk (Apple's own python3 is too old).
-    for p in /Library/Frameworks/Python.framework/Versions/3.{14,13,12,11,10}/bin/python3 \
-             python3.14 python3.13 python3.12 python3.11 python3.10 python3; do
+    for p in $(for v in $(python_versions); do
+                   echo "/Library/Frameworks/Python.framework/Versions/$v/bin/python3"; echo "python$v"
+               done) python3; do
         if command -v "$p" >/dev/null 2>&1 && "$p" -c \
             'import sys, tkinter; tkinter.Tcl(); sys.exit(0 if sys.version_info[:2] >= (3, 10) else 1)' \
             >/dev/null 2>&1; then
