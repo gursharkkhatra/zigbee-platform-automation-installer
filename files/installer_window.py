@@ -425,6 +425,18 @@ def read_settings():
     return values
 
 
+# Under each Lab settings field: where its value comes from (tester,
+# 2026-12-10). SETUP.md, Step 3, says more.
+SETTINGS_HINTS = {
+    "host": "The Home Assistant host's IP address, e.g. 192.168.1.5. On the host's screen: type network info "
+            "at the ha > prompt; or in Home Assistant: Settings > System > Network.",
+    "ssh_port": "The Terminal & SSH add-on's port: its Configuration tab > Network (the lab uses 22222).",
+    "ssh_username": "root, the Terminal & SSH add-on's user.",
+    "ssh_password": "The one set on the Terminal & SSH add-on's Configuration tab. Ask the lab for it in person "
+                    "or by direct message.",
+}
+
+
 def settings_problems(values):
     problems = []
     if not values["host"].strip():
@@ -944,18 +956,21 @@ class InstallerWindow:
         self.form = {}
         fields = (("host", "Home Assistant address"), ("ssh_port", "SSH port"), ("ssh_username", "SSH user name"),
                   ("ssh_password", "SSH password"))
-        for row, (key, label) in enumerate(fields):
-            ttk.Label(form, text=label + ":").grid(row=row, column=0, sticky="w", pady=3)
+        for n, (key, label) in enumerate(fields):
+            row = 2 * n  # each field with its hint under it (tester, 2026-12-10)
+            ttk.Label(form, text=label + ":").grid(row=row, column=0, sticky="w", pady=(3, 0))
             var = tk.StringVar(value=values[key])
             ttk.Entry(form, textvariable=var, show="•" if key == "ssh_password" else "", width=40).grid(
-                row=row, column=1, sticky="w", padx=8)
+                row=row, column=1, sticky="w", padx=8, pady=(3, 0))
+            ttk.Label(form, text=SETTINGS_HINTS[key], foreground="gray", font=("TkDefaultFont", 8),
+                      wraplength=420, justify="left").grid(row=row + 1, column=1, columnspan=2, sticky="w", padx=8)
             self.form[key] = var
-        ttk.Label(form, text="Sniffer port:").grid(row=4, column=0, sticky="w", pady=3)
+        ttk.Label(form, text="Sniffer port:").grid(row=8, column=0, sticky="w", pady=3)
         self.form["sniffer_port"] = tk.StringVar(value=values["sniffer_port"])
         combo = ttk.Combobox(form, textvariable=self.form["sniffer_port"], width=18)
-        combo.grid(row=4, column=1, sticky="w", padx=8)
+        combo.grid(row=8, column=1, sticky="w", padx=8)
         ports_note = ttk.Label(form, foreground="gray", wraplength=520, justify="left")
-        ports_note.grid(row=5, column=1, sticky="w", padx=8)
+        ports_note.grid(row=9, column=1, sticky="w", padx=8)
 
         def refresh():
             ports = serial_ports()
@@ -965,12 +980,12 @@ class InstallerWindow:
                 self.form["sniffer_port"].set(guess)
             ports_note.configure(text="\n".join(f"{p[0]}  {p[1]}" + ("   <- the sniffer" if p[0] == guess else "")
                                                 for p in ports) or "(no serial ports found)")
-        ttk.Button(form, text="Refresh", command=refresh).grid(row=4, column=2, sticky="w")
+        ttk.Button(form, text="Refresh", command=refresh).grid(row=8, column=2, sticky="w")
         refresh()
 
-        ttk.Label(form, text="Lab inventory (optional):").grid(row=6, column=0, sticky="w", pady=(10, 3))
+        ttk.Label(form, text="Lab inventory (optional):").grid(row=10, column=0, sticky="w", pady=(10, 3))
         self.form["inventory"] = tk.StringVar(value=values["inventory"])
-        ttk.Entry(form, textvariable=self.form["inventory"], width=50).grid(row=6, column=1, sticky="w", padx=8,
+        ttk.Entry(form, textvariable=self.form["inventory"], width=50).grid(row=10, column=1, sticky="w", padx=8,
                                                                             pady=(10, 3))
 
         def browse():
@@ -979,12 +994,12 @@ class InstallerWindow:
                                               filetypes=[("Excel workbook", "*.xlsx")])
             if path:
                 self.form["inventory"].set(os.path.normpath(path))
-        ttk.Button(form, text="Browse...", command=browse).grid(row=6, column=2, sticky="w", pady=(10, 3))
+        ttk.Button(form, text="Browse...", command=browse).grid(row=10, column=2, sticky="w", pady=(10, 3))
         ttk.Label(form, foreground="gray", wraplength=420, justify="left",
                   text="No inventory yet? Leave it empty: the next page, Checks, starts your own from "
                        "the CSA lab's device list (the setup window's Make my own copy... also offers a blank "
                        "one).").grid(
-            row=7, column=1, columnspan=2, sticky="w", padx=8)
+            row=11, column=1, columnspan=2, sticky="w", padx=8)
         self.settings_status = ttk.Label(self.body, text="", foreground="#cf222e", wraplength=560)
         self.settings_status.pack(anchor="w", pady=(10, 0))
         self.next_button.configure(state="normal", text="Save and continue >")
