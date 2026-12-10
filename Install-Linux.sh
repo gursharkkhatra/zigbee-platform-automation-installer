@@ -4,7 +4,7 @@
 # (or "Run in Terminal"). Installs what's missing with apt -- asking for
 # the password through the desktop's own dialog -- adds you to the serial
 # ports' group, offers LibreOffice Calc (for the lab inventory) if there's
-# no spreadsheet app, then opens the installer window (installer_window.py,
+# no spreadsheet app, then opens the installer window (files/installer_window.py,
 # next to this file).
 #
 #   --check-only   report what's found and what would be installed;
@@ -76,7 +76,7 @@ if [ $CHECK_ONLY = 1 ]; then
     say "Would install :${missing:- nothing}"
     [ $in_dialout = 0 ] && say "Would add $(id -un) to the dialout group"
     have_xlsx_app || say "Would offer   : LibreOffice Calc (on a desktop, if you agree)"
-    say "Would open    : $(pwd)/installer_window.py"
+    say "Would open    : $(pwd)/files/installer_window.py"
     exit 0
 fi
 
@@ -146,7 +146,7 @@ if ! have_xlsx_app && have apt-get; then
 fi
 
 say "Opening the installer window..."
-ZIGBEE_RELOGIN=$NEED_RELOGIN nohup "$PYTHON" installer_window.py >/dev/null 2>&1 &
+ZIGBEE_RELOGIN=$NEED_RELOGIN nohup "$PYTHON" files/installer_window.py >/dev/null 2>&1 &
 sleep 2
 say "You can close this terminal."
 exit 0

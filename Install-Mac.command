@@ -5,7 +5,7 @@
 # python.org's Python, Apple's developer tools (for Git), Wireshark, and
 # (if you agree, when there's no Excel) LibreOffice for the lab inventory --
 # using the Mac's own dialogs for approval, then opens the installer window
-# (installer_window.py, next to this file).
+# (files/installer_window.py, next to this file).
 #
 #   --check-only   report what's found and what would be installed;
 #                  change nothing and open no window (for testing)
@@ -118,7 +118,7 @@ if [ $CHECK_ONLY = 1 ]; then
     have_wireshark || todo="$todo Wireshark"
     xlsx_app >/dev/null || todo="$todo LibreOffice(if-you-agree)"
     say "Would install :${todo:- nothing}"
-    say "Would open    : $(pwd)/installer_window.py"
+    say "Would open    : $(pwd)/files/installer_window.py"
     exit 0
 fi
 
@@ -204,7 +204,7 @@ if ! xlsx_app >/dev/null; then
 fi
 
 say "Opening the installer window..."
-detached "$PYTHON" installer_window.py
+detached "$PYTHON" files/installer_window.py
 sleep 2
 say "The installer window is open. If this Terminal window doesn't close by itself, you can close it now."
 close_this_window

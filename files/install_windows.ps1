@@ -3,7 +3,7 @@
 # with Tk), Git and Wireshark are installed -- with winget, Windows' own
 # installer, asking for approval where Windows needs it -- and, if you agree
 # when there's no Excel, LibreOffice for the lab inventory; then opens the
-# installer window (installer_window.py, next to this file) and closes.
+# installer window (installer_window.py, next to this file in files\) and closes.
 #
 #   -CheckOnly   report what's found and what would be installed; change
 #                nothing and open no window (for testing)

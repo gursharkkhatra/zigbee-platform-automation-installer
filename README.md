@@ -22,7 +22,8 @@ Have the **sniffer** (the nRF52840 USB dongle) plugged in before you start.
 1. **Download this installer:** click the green **Code** button above, then
    **Download ZIP**. Unzip it anywhere (your Downloads folder is fine). On
    a Mac, Safari usually unzips it for you: you'll find a folder named
-   `zigbee-platform-automation-installer-main` in Downloads.
+   `zigbee-platform-automation-installer-main` in Downloads. Its
+   `files` folder holds what the installer uses: you never open those.
 2. **Run the installer for your computer:**
 
    | Computer | Run | The first time |
