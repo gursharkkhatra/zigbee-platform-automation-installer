@@ -17,6 +17,66 @@ for:
 
 Have the **sniffer** (the nRF52840 USB dongle) plugged in before you start.
 
+### Using a Raspberry Pi
+
+Get the Pi ready first. A Pi hasn't been used for a full test run yet
+(the installer has been tried on Raspberry Pi OS's base, Debian), so if
+you're the first, tell the tests' repository owner how it went.
+
+**What you need**
+
+- **A Raspberry Pi 4 or 5, with 4 GB of memory or more.** A Pi with less
+  may work, but the setup window, Wireshark and a web browser together
+  will be slow.
+- **A microSD card of 32 GB or more.** Writing the OS to it erases
+  everything on it.
+- **The Pi's own power supply** (Pi 5: 27 W USB-C; Pi 4: 15 W USB-C). A
+  weaker one can make USB devices such as the sniffer drop out.
+- **A screen, keyboard and mouse** for the installer window (the Pi 4
+  and 5 have micro-HDMI ports, so you need a micro-HDMI cable or adapter).
+  Without a screen, see **A Raspberry Pi with no screen** below.
+- **A network cable** to the lab network that the Home Assistant host is
+  on, or Wi-Fi on that same network.
+- A computer with a microSD card slot, or a USB card reader, to write the
+  card.
+
+**Write the card**
+
+1. On that computer, install **Raspberry Pi Imager** from
+   https://www.raspberrypi.com/software/ and start it.
+2. Choose your Pi model, then **Raspberry Pi OS (64-bit)**: the
+   standard one, with the desktop. Not "Lite", which has no desktop.
+3. Choose the microSD card. Check you've picked the card and not
+   another drive.
+4. When Imager offers to **edit settings** (also called OS
+   customisation), set:
+   - a **hostname**, so the Pi is easy to find (for example `zigbee-pi`);
+   - a **username and password**: you'll type the password whenever the
+     installer asks for it;
+   - **Wi-Fi**, only if you won't use a network cable;
+   - your **time zone and keyboard layout**;
+   - under **Services**, **Enable SSH**, if you'd like to reach the Pi
+     from another computer (optional).
+5. Write the card, put it in the Pi, connect everything, and switch on.
+
+**On first start**
+
+1. Finish the welcome screens. If they offer to update the software,
+   let them, and restart when asked.
+2. If they didn't update it, open a **Terminal** (top bar) and type:
+   ```
+   sudo apt update && sudo apt full-upgrade -y
+   ```
+   Then restart. Until this first update has finished, the installer
+   can't install anything (it says the package system is busy, or
+   "Could not get lock"): wait for it, then run the installer again.
+3. Open the web browser on the Pi and continue with **Install** below,
+   using the **Linux / Raspberry Pi** row.
+
+Flash the DUT boards and the sniffer dongle on another computer: their
+flashing tools (Simplicity Studio, nRF Connect for Desktop) don't run on
+a Pi.
+
 ## Install
 
 1. **Download this installer:** click the green **Code** button above, then
