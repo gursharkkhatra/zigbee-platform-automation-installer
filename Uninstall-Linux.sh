@@ -9,8 +9,10 @@
 # password), this PC's deploy key, its entry in ~/.ssh/config, the desktop
 # shortcut and the sniffer plugin copied into Wireshark. Then it asks about
 # the apt packages the installer may have added that the system itself
-# doesn't need (tshark, python3-tk, python3-venv, libreoffice-calc); the answer defaults to
-# no. python3, git and ssh are never removed: Linux itself uses them.
+# doesn't need (tshark, python3-tk, python3-venv, libreoffice-calc), and
+# the 'exegin-usb' NetworkManager connection; the answer defaults to no.
+# python3, git and ssh are never removed: Linux itself uses them. The list
+# ends with what's kept on purpose (dialout, GitHub's known_hosts entry).
 #
 # Kept, moved to your home folder: your own lab inventory
 # (lab_inventory.xlsx) always, and your test results unless you say
@@ -162,6 +164,20 @@ if [ -n "$present" ]; then
     say ""
     say "Packages found that the tests needed (each asked about separately):$present"
 fi
+# The Exegin unit's USB network setting, which Install-Linux.sh offers.
+EXEGIN_CONNECTION="exegin-usb"
+exegin_connection=0
+have nmcli && nmcli -t -f NAME connection show 2>/dev/null | grep -qx "$EXEGIN_CONNECTION" && exegin_connection=1
+if [ $exegin_connection = 1 ]; then
+    say ""
+    say "Network setting found for the Exegin unit over USB ('$EXEGIN_CONNECTION'): asked about separately."
+fi
+# What stays on purpose, so nothing looks forgotten (a Pi, 2026-12-15).
+say ""
+say "Kept (left on purpose):"
+say "  your membership of the dialout group (serial ports): other tools may need it"
+say "  GitHub's entry in $SSH_DIR/known_hosts: it only identifies github.com, which other tools use too"
+say "  python3, git and ssh: Linux itself uses them"
 say ""
 
 if [ $DRY_RUN = 1 ]; then
@@ -235,6 +251,9 @@ if [ -n "$remove" ]; then
     say "Removing:$remove (enter your password if asked)..."
     # shellcheck disable=SC2086
     if as_admin apt-get remove -y -q $remove; then say "  Done."; else say "  Problem: see above."; fi
+fi
+if [ $exegin_connection = 1 ] && ask "Remove the '$EXEGIN_CONNECTION' network setting (for the Exegin unit over USB)?"; then
+    if as_admin nmcli connection delete "$EXEGIN_CONNECTION"; then say "  Removed."; else say "  Problem: see above."; fi
 fi
 
 say ""

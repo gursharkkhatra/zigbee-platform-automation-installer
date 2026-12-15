@@ -363,11 +363,19 @@ def _stream(cmd, log, cwd=None, env=None):
         raise RuntimeError(f"'{os.path.basename(cmd[0])}' failed (exit {proc.returncode}); see above.")
 
 
-def install(log):
-    """Downloads (or updates) the repo, then sets up its .venv and packages."""
+# The Download page shows these as "Step n of 3" with a bar that fills a
+# third at a time: an endless busy bar looked stuck at 5% on a Pi
+# (tester, 2026-12-15), even after it had finished.
+INSTALL_STEPS = ("Downloading the tests", "Setting up their Python environment", "Installing their Python packages")
+
+
+def install(log, step=lambda n, text: None):
+    """Downloads (or updates) the repo, then sets up its .venv and packages.
+    step(n, text) is called as each of INSTALL_STEPS starts (n from 1)."""
     target = install_dir()
     env = dict(os.environ, GIT_SSH_COMMAND=git_ssh_command())
     git = shutil.which("git") or "git"
+    step(1, INSTALL_STEPS[0])
     if os.path.isdir(os.path.join(target, ".git")):
         log(f"The repo is already in {target}: updating it.")
         _stream([git, "-C", target, "pull", "--ff-only"], log, env=env)
@@ -378,9 +386,11 @@ def install(log):
     # Later pulls (the setup window's Update button) use the same SSH.
     subprocess.run([git, "-C", target, "config", "core.sshCommand", git_ssh_command()], check=True)
     remember_install_dir(target)  # for the next install and the uninstaller
+    step(2, INSTALL_STEPS[1])
     if not os.path.exists(venv_python()):
         log("Setting up the repo's own Python environment (.venv).")
         _stream([sys.executable, "-m", "venv", os.path.join(target, ".venv")], log)
+    step(3, INSTALL_STEPS[2])
     log("Installing the project's Python packages.")
     # --prefer-binary: an older ready-built package rather than a source
     # build of a newer one (bcrypt 5.1.0 had no Intel-Mac build, 2026-12-01).
@@ -712,6 +722,11 @@ class InstallerWindow:
                         self.write(self.current_log, payload)
                     except self.tk.TclError:
                         pass  # the page was left meanwhile
+                elif kind == "call":
+                    try:
+                        payload()  # a change to the page, made on Tk's thread
+                    except self.tk.TclError:
+                        pass  # the page was left meanwhile
                 elif kind == "done":
                     on_done, ok, result = payload
                     on_done(ok, result)
@@ -902,9 +917,18 @@ class InstallerWindow:
         status.pack(anchor="w")
         button = ttk.Button(self.body, text="Download and set up", command=lambda: start())
         button.pack(anchor="w")
-        bar = ttk.Progressbar(self.body, mode="indeterminate")
+        steps = len(INSTALL_STEPS)
+        bar = ttk.Progressbar(self.body, mode="determinate", maximum=steps, value=0)
         bar.pack(fill="x", pady=(8, 0))
+        step_label = ttk.Label(self.body, text="")
+        step_label.pack(anchor="w")
+        current = [0]
         self.current_log = self.log_box()
+
+        def show_step(n, text):
+            current[0] = n
+            bar.configure(value=n - 1)
+            step_label.configure(text=f"Step {n} of {steps}: {text}... (this can take a few minutes)")
 
         def start():
             from tkinter import messagebox
@@ -928,15 +952,18 @@ class InstallerWindow:
             for widget in (button, entry, browse_button):
                 widget.configure(state="disabled")
             self.back_button.configure(state="disabled")
-            bar.start(12)
-            self.run_in_background(install, finished)
+            self.run_in_background(
+                lambda log: install(log, step=lambda n, text: self.events.put(("call", lambda: show_step(n, text)))),
+                finished)
 
         def finished(ok, result):
-            bar.stop()
             self.back_button.configure(state="normal")
             if ok:
+                bar.configure(value=steps)
+                step_label.configure(text="Done: the tests are downloaded and set up.")
                 self.complete()
             else:
+                step_label.configure(text=f"Stopped at step {current[0] or 1} of {steps}: see the messages below.")
                 for widget in (entry, browse_button):
                     widget.configure(state="normal")
                 button.configure(state="normal", text="Try again")

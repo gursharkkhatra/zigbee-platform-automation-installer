@@ -124,7 +124,16 @@ a Pi.
    this), or nothing seems to happen: open a terminal in the unzipped
    folder (right-click inside it → **Open in Terminal**) and type
    `bash Install-Linux.sh`, then press Enter. Always run it in a terminal
-   window: its messages and questions appear there.
+   window: its messages and questions appear there. Run it as yourself,
+   **not with `sudo`**: it asks for your password when it needs it (it
+   refuses to run under sudo, which would set everything up for root).
+
+   On Linux it also offers a network setting named `exegin-usb`, needed
+   only to test an Exegin unit over its USB cable: it gives this PC the
+   address the unit expects (`192.168.238.1`) whenever the unit is
+   plugged in. It never carries internet traffic. If the installer says
+   the OS is too old, write a new card (see **Using a Raspberry Pi**) or
+   upgrade it.
 
    It installs whatever is missing (Python, Git, Wireshark). If there's no
    Excel or LibreOffice, it asks whether to install LibreOffice (free), to
@@ -220,7 +229,10 @@ It lists what it will remove and asks first. Your own lab inventory is
 kept, and so are your test results unless you say otherwise (both are moved
 to your home folder), and it asks separately about each shared tool
 the installer added on this OS (such as Wireshark and LibreOffice; on
-Linux never Python or Git, which the system needs), defaulting to no.
+Linux never Python or Git, which the system needs), defaulting to no; on
+Linux also the `exegin-usb` network setting. Its list ends with what it
+keeps on purpose (on Linux, your serial-port group and GitHub's entry in
+`~/.ssh/known_hosts`).
 Python is offered only if the installer itself installed it: a Python that
 was already on the computer is left alone.
 It also asks whether to keep this PC's access key (default: remove it):
